@@ -1,8 +1,9 @@
 name: Android CI
-on: 
+on:
   push:
     tags:
     - '*'
+  workflow_dispatch:
 jobs:
   build:
     name: Generate App Bundle
