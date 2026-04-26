@@ -17,6 +17,7 @@ import androidx.core.content.ContextCompat.RECEIVER_EXPORTED
 import androidx.core.content.ContextCompat.registerReceiver
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.glance.BackgroundModifier
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
@@ -67,6 +68,16 @@ import de.yukigasai.obsidiantodowidget.util.KeysConstants
 import de.yukigasai.obsidiantodowidget.util.OnScreenReceiver
 import kotlinx.coroutines.runBlocking
 
+private val widgetIdKey = intPreferencesKey("appWidgetId")
+
+// Extract the underlying appWidgetId integer from GlanceId via reflection.
+// GlanceId is internally AppWidgetId(val appWidgetId: Int) — stable across Glance versions.
+private fun GlanceId.appWidgetId(): Int = try {
+    javaClass.getDeclaredField("appWidgetId").apply { isAccessible = true }.getInt(this)
+} catch (e: Exception) {
+    AppWidgetManager.INVALID_APPWIDGET_ID
+}
+
 class TodoWidget : GlanceAppWidget() {
 
     private var onScreenReceiver: OnScreenReceiver? = null
@@ -93,6 +104,10 @@ class TodoWidget : GlanceAppWidget() {
 
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
+        val appWidgetId = id.appWidgetId()
+        updateAppWidgetState(context, id) { prefs ->
+            prefs[widgetIdKey] = appWidgetId
+        }
         refreshTodos(context, id)
         provideContent { Content() }
     }
@@ -110,9 +125,11 @@ class TodoWidget : GlanceAppWidget() {
 
     @Composable
     fun Content() {
-        val todos by TodoRepo.currentTodos.collectAsState()
+        val prefs = currentState<Preferences>()
+        val appWidgetId = prefs[widgetIdKey] ?: AppWidgetManager.INVALID_APPWIDGET_ID
+        val todos by TodoRepo.getTodos(appWidgetId).collectAsState()
         val context = LocalContext.current
-        val config = WidgetConfig.loadFromPrefs(context)
+        val config = WidgetConfig.loadFromPrefs(context, appWidgetId)
 
         GlanceTheme {
             Column(
@@ -130,7 +147,6 @@ class TodoWidget : GlanceAppWidget() {
                     val modifier = GlanceModifier.defaultWeight()
                     Text(
                         text = config.getArticleFileName().dropLast(3),
-                        // text = "${Counter(context, true).count} ${Counter(context, false).count} ${config.getArticleFileName().dropLast(3)}",
                         modifier = modifier.then(
                             GlanceModifier.clickable(actionRunCallback<OpenObsidianAction>())
                         ),
@@ -245,8 +261,8 @@ class OpenObsidianAction : ActionCallback {
         glanceId: GlanceId,
         parameters: ActionParameters
     ) {
-
-        val config = WidgetConfig.loadFromPrefs(context)
+        val appWidgetId = glanceId.appWidgetId()
+        val config = WidgetConfig.loadFromPrefs(context, appWidgetId)
 
         Intent(Intent.ACTION_VIEW, Uri.parse(config.getFullObsidianURL())).apply {
             flags = FLAG_ACTIVITY_NEW_TASK
@@ -261,8 +277,8 @@ class CheckboxClickAction : ActionCallback {
         glanceId: GlanceId,
         parameters: ActionParameters,
     ) {
-
-        val config = WidgetConfig.loadFromPrefs(context)
+        val appWidgetId = glanceId.appWidgetId()
+        val config = WidgetConfig.loadFromPrefs(context, appWidgetId)
         val toggledItemKey = requireNotNull(parameters[toggledItemKey])
         val checked = parameters[ToggleableStateKey]
 
@@ -272,7 +288,7 @@ class CheckboxClickAction : ActionCallback {
             }
         }
 
-        val toggledItem = TodoRepo.currentTodos.value[toggledItemKey.toInt()]
+        val toggledItem = TodoRepo.getTodos(appWidgetId).value[toggledItemKey.toInt()]
         toggledItem.updateInFile(config)
         refreshTodos(context, glanceId)
     }
@@ -293,21 +309,19 @@ class RefreshButtonHandler : ActionCallback {
  */
 @SuppressLint("ScheduleExactAlarm")
 suspend fun refreshTodos(context: Context, glanceId: GlanceId) {
-    val config = WidgetConfig.loadFromPrefs(context)
+    val appWidgetId = glanceId.appWidgetId()
+    val config = WidgetConfig.loadFromPrefs(context, appWidgetId)
 
-    // Update the todos from the file
-    TodoRepo.updateTodos(config)
+    TodoRepo.updateTodos(config, appWidgetId)
 
-    // Update the reminder from the todos
-    ReminderRepo.getInstance().update(context, TodoRepo.currentTodos.value)
+    ReminderRepo.getInstance().update(context, TodoRepo.getTodos(appWidgetId).value)
 
     updateAppWidgetState(context, glanceId) { state ->
-        for(todo in TodoRepo.currentTodos.value) {
+        for(todo in TodoRepo.getTodos(appWidgetId).value) {
             state[booleanPreferencesKey(todo.id.toString())] = todo.isChecked
         }
     }
 
-    // Redraw widget
     TodoWidget().update(context, glanceId)
 }
 

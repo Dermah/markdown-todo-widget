@@ -5,11 +5,14 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
 object TodoRepo {
-    private var _currentTodos = MutableStateFlow<List<TodoItem>>(emptyList())
-    val currentTodos: StateFlow<List<TodoItem>> get() = _currentTodos
-    fun updateTodos(config: WidgetConfig) {
-        if(!config.isConfigured())return
+    private val todosByWidget = mutableMapOf<Int, MutableStateFlow<List<TodoItem>>>()
 
-        _currentTodos.value = TodoFactory(config).getTodosFromFile()
+    fun getTodos(appWidgetId: Int): StateFlow<List<TodoItem>> =
+        todosByWidget.getOrPut(appWidgetId) { MutableStateFlow(emptyList()) }
+
+    fun updateTodos(config: WidgetConfig, appWidgetId: Int) {
+        if (!config.isConfigured()) return
+        todosByWidget.getOrPut(appWidgetId) { MutableStateFlow(emptyList()) }.value =
+            TodoFactory(config).getTodosFromFile()
     }
 }

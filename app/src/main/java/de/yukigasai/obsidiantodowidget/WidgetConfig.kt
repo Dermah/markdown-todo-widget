@@ -18,11 +18,11 @@ data class WidgetConfig(
 ) {
 
     companion object {
-        fun loadFromPrefs(context: Context): WidgetConfig {
+        fun loadFromPrefs(context: Context, appWidgetId: Int): WidgetConfig {
             val gson = Gson()
-            val defaultConfig = WidgetConfig()
+            val key = "${PreferencesConstants.PREFIX}_$appWidgetId"
             val configAsJson = context.getSharedPreferences(PreferencesConstants.WIDGET_CONFIG, 0)
-                .getString(PreferencesConstants.PREFIX, gson.toJson(defaultConfig))
+                .getString(key, gson.toJson(WidgetConfig()))
             return gson.fromJson(configAsJson, WidgetConfig::class.java)
         }
     }
@@ -78,11 +78,12 @@ data class WidgetConfig(
         return folder.isNotBlank() && fileName.isNotBlank() && vaultName.isNotBlank()
     }
 
-    fun saveToPrefs(context: Context) {
+    fun saveToPrefs(context: Context, appWidgetId: Int) {
         val gson = Gson()
+        val key = "${PreferencesConstants.PREFIX}_$appWidgetId"
         val configAsJson = gson.toJson(this)
         context.getSharedPreferences(PreferencesConstants.WIDGET_CONFIG, 0).edit {
-            putString(PreferencesConstants.PREFIX, configAsJson)
+            putString(key, configAsJson)
         }
     }
 
