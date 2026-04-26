@@ -69,6 +69,7 @@ import de.yukigasai.obsidiantodowidget.util.OnScreenReceiver
 import kotlinx.coroutines.runBlocking
 
 private val widgetIdKey = intPreferencesKey("appWidgetId")
+private val isRefreshingKey = booleanPreferencesKey("isRefreshing")
 
 // Extract the underlying appWidgetId integer from GlanceId via reflection.
 // GlanceId is internally AppWidgetId(val appWidgetId: Int) — stable across Glance versions.
@@ -107,6 +108,7 @@ class TodoWidget : GlanceAppWidget() {
         val appWidgetId = id.appWidgetId()
         updateAppWidgetState(context, id) { prefs ->
             prefs[widgetIdKey] = appWidgetId
+            prefs[isRefreshingKey] = false
         }
         refreshTodos(context, id)
         provideContent { Content() }
@@ -127,6 +129,7 @@ class TodoWidget : GlanceAppWidget() {
     fun Content() {
         val prefs = currentState<Preferences>()
         val appWidgetId = prefs[widgetIdKey] ?: AppWidgetManager.INVALID_APPWIDGET_ID
+        val isRefreshing = prefs[isRefreshingKey] ?: false
         val todos by TodoRepo.getTodos(appWidgetId).collectAsState()
         val context = LocalContext.current
         val config = WidgetConfig.loadFromPrefs(context, appWidgetId)
@@ -158,14 +161,22 @@ class TodoWidget : GlanceAppWidget() {
                             color = GlanceTheme.colors.primary
                         )
                     )
-                    Image(
-                        provider = ImageProvider(R.drawable.refresh),
-                        contentDescription = "Refresh",
-                        modifier = modifier
-                            .clickable(actionRunCallback<RefreshButtonHandler>())
-                            .padding(0.dp)
-                            .width(24.dp)
-                    )
+                    if (isRefreshing) {
+                        Text(
+                            text = "⟳",
+                            style = TextStyle(fontSize = 20.sp, color = GlanceTheme.colors.primary),
+                            modifier = modifier.padding(0.dp).width(24.dp)
+                        )
+                    } else {
+                        Image(
+                            provider = ImageProvider(R.drawable.refresh),
+                            contentDescription = "Refresh",
+                            modifier = modifier
+                                .clickable(actionRunCallback<RefreshButtonHandler>())
+                                .padding(0.dp)
+                                .width(24.dp)
+                        )
+                    }
                 }
                 if (todos.isEmpty()) {
                     Text(
@@ -302,7 +313,15 @@ class RefreshButtonHandler : ActionCallback {
         glanceId: GlanceId,
         parameters: ActionParameters
     ) {
+        // Show loading state immediately
+        updateAppWidgetState(context, glanceId) { state -> state[isRefreshingKey] = true }
+        TodoWidget().update(context, glanceId)
+
         refreshTodos(context, glanceId)
+
+        // Clear loading state
+        updateAppWidgetState(context, glanceId) { state -> state[isRefreshingKey] = false }
+        TodoWidget().update(context, glanceId)
     }
 }
 
