@@ -45,6 +45,7 @@ class TodoWidgetConfigurationActivity : ComponentActivity() {
         binding.etConfigFolderPath.setText(config.folder)
         binding.etConfigFileName.setText(config.fileName)
         binding.switchConfigHideDone.isChecked = config.hideDoneTasks
+        binding.switchConfigAddCompletionDate.isChecked = config.addCompletionDate
         binding.etConfigHeader.setText(config.header)
         binding.switchConfigIncludeSubHeader.isClickable = binding.etConfigHeader.text.isNotBlank()
         binding.switchConfigIncludeSubHeader.isActivated = binding.etConfigHeader.text.isNotBlank()
@@ -103,6 +104,7 @@ class TodoWidgetConfigurationActivity : ComponentActivity() {
             config.folder = binding.etConfigFolderPath.text.toString()
             config.fileName = binding.etConfigFileName.text.toString()
             config.hideDoneTasks = binding.switchConfigHideDone.isChecked
+            config.addCompletionDate = binding.switchConfigAddCompletionDate.isChecked
             config.header = binding.etConfigHeader.text.toString()
             config.includeSubHeader = binding.switchConfigIncludeSubHeader.isChecked
             onWidgetContainerClicked(config)

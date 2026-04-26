@@ -43,7 +43,7 @@
         android:hint="@string/config_folder_path_hint"
         android:inputType="text"
         app:layout_constraintStart_toStartOf="@+id/switch_config_hide_done"
-        app:layout_constraintTop_toBottomOf="@+id/switch_config_hide_done" />
+        app:layout_constraintTop_toBottomOf="@+id/switch_config_add_completion_date" />
 
     <Button
         android:id="@+id/btn_config_create"
@@ -99,7 +99,7 @@
         android:layout_marginTop="16dp"
         android:text="@string/config_select_button"
         app:layout_constraintEnd_toEndOf="@+id/switch_config_hide_done"
-        app:layout_constraintTop_toBottomOf="@+id/switch_config_hide_done" />
+        app:layout_constraintTop_toBottomOf="@+id/switch_config_add_completion_date" />
 
     <Switch
         android:id="@+id/switch_config_hide_done"
@@ -112,6 +112,18 @@
         app:layout_constraintHorizontal_bias="0.494"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toBottomOf="@+id/et_config_vault_name" />
+
+    <Switch
+        android:id="@+id/switch_config_add_completion_date"
+        android:layout_width="320dp"
+        android:layout_height="50dp"
+        android:layout_marginTop="8dp"
+        android:text="@string/config_add_completion_date_text"
+        android:textSize="18sp"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintHorizontal_bias="0.494"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@+id/switch_config_add_completion_date" />
 
     <Switch
         android:id="@+id/switch_config_include_sub_header"

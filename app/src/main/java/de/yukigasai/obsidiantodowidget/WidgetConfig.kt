@@ -14,7 +14,8 @@ data class WidgetConfig(
     var vaultName: String = "",
     var hideDoneTasks: Boolean = false,
     var header: String = "",
-    var includeSubHeader: Boolean = false
+    var includeSubHeader: Boolean = false,
+    var addCompletionDate: Boolean = false
 ) {
 
     companion object {
