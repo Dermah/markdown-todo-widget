@@ -59,16 +59,23 @@
 
     <EditText
         android:id="@+id/et_config_file_name"
-        android:layout_width="320dp"
+        android:layout_width="220dp"
         android:layout_height="50dp"
         android:layout_marginTop="16dp"
         android:autofillHints="no"
         android:ems="10"
         android:hint="@string/config_file_name_hint"
         android:inputType="text"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintHorizontal_bias="0.494"
-        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintStart_toStartOf="@+id/switch_config_hide_done"
+        app:layout_constraintTop_toBottomOf="@+id/et_config_folder_path" />
+
+    <Button
+        android:id="@+id/btn_config_select_file"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="16dp"
+        android:text="@string/config_browse_button"
+        app:layout_constraintEnd_toEndOf="@+id/switch_config_hide_done"
         app:layout_constraintTop_toBottomOf="@+id/et_config_folder_path" />
 
     <EditText
