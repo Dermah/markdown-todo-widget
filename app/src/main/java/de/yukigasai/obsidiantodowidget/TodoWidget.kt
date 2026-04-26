@@ -168,8 +168,9 @@ class TodoWidget : GlanceAppWidget() {
                 }
                 if (todos.isEmpty()) {
                     Text(
-                        text = "No todos",
+                        text = TodoRepo.getDebugInfo(appWidgetId).ifEmpty { "No todos" },
                         style = TextStyle(
+                            fontSize = 12.sp,
                             color = GlanceTheme.colors.onBackground
                         )
                     )
