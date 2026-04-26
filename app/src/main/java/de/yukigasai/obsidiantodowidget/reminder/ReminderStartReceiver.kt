@@ -10,6 +10,7 @@ import android.net.Uri
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import com.google.gson.Gson
+import android.appwidget.AppWidgetManager
 import de.yukigasai.obsidiantodowidget.util.ActionsConstants
 import de.yukigasai.obsidiantodowidget.util.ChannelConstants
 import de.yukigasai.obsidiantodowidget.util.ExtrasConstants
@@ -29,7 +30,8 @@ object ReminderStartReceiver : SimpleReceiver {
 
         val gson = Gson()
 
-        val config = WidgetConfig.loadFromPrefs(context)
+        val appWidgetId = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
+        val config = WidgetConfig.loadFromPrefs(context, appWidgetId)
 
         val title = intent.getStringExtra(ExtrasConstants.NOTIFICATION_TITLE)
         val desc = intent.getStringExtra(ExtrasConstants.NOTIFICATION_MESSAGE)
@@ -40,6 +42,7 @@ object ReminderStartReceiver : SimpleReceiver {
         val checkIntent = Intent(context, TodoWidgetReceiver::class.java)
         checkIntent.action = ActionsConstants.END_NOTIFICATION_CHECK
         checkIntent.putExtra(ExtrasConstants.NOTIFICATION_TODO, gson.toJson(todo))
+        checkIntent.putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
 
         val checkPendingIntent = PendingIntent.getBroadcast(context, 0, checkIntent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
 

@@ -5,6 +5,7 @@ import android.content.Intent
 import android.widget.Toast
 import androidx.core.app.NotificationManagerCompat
 import com.google.gson.Gson
+import android.appwidget.AppWidgetManager
 import de.yukigasai.obsidiantodowidget.util.ActionsConstants
 import de.yukigasai.obsidiantodowidget.util.ExtrasConstants
 import de.yukigasai.obsidiantodowidget.WidgetConfig
@@ -18,7 +19,8 @@ object ReminderEndReceiver : SimpleReceiver {
             return
         }
 
-        val config = WidgetConfig.loadFromPrefs(context)
+        val appWidgetId = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
+        val config = WidgetConfig.loadFromPrefs(context, appWidgetId)
         val gson = Gson()
 
         val todo = gson.fromJson(

@@ -318,7 +318,7 @@ suspend fun refreshTodos(context: Context, glanceId: GlanceId) {
     TodoRepo.updateTodos(config, appWidgetId)
 
     // Update the reminder from the todos
-    ReminderRepo.getInstance().update(context, TodoRepo.getTodos(appWidgetId).value)
+    ReminderRepo.getInstance().update(context, TodoRepo.getTodos(appWidgetId).value, appWidgetId)
 
     updateAppWidgetState(context, glanceId) { state ->
         for(todo in TodoRepo.getTodos(appWidgetId).value) {

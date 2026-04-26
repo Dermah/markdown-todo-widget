@@ -7,7 +7,7 @@ import java.time.format.DateTimeFormatter
 import java.time.format.DateTimeParseException
 
 class ReminderFactory () {
-    fun createFromTodo(todo: TodoItem): Reminder? {
+    fun createFromTodo(todo: TodoItem, appWidgetId: Int): Reminder? {
         if (todo.isChecked) return null
 
         val nowDateTime = LocalDateTime.now()
@@ -49,7 +49,8 @@ class ReminderFactory () {
             title = todoTileWithoutDate,
             // Millis until Reminder
             date = System.currentTimeMillis() + durationMillis,
-            dateText = match.groupValues[0]
+            dateText = match.groupValues[0],
+            appWidgetId = appWidgetId
         )
     }
 }
