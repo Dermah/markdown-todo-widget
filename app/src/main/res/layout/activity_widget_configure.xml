@@ -123,7 +123,7 @@
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintHorizontal_bias="0.494"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@+id/switch_config_add_completion_date" />
+        app:layout_constraintTop_toBottomOf="@+id/switch_config_hide_done" />
 
     <Switch
         android:id="@+id/switch_config_include_sub_header"
