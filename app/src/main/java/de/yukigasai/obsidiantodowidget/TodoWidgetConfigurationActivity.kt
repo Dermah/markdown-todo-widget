@@ -18,16 +18,21 @@ class TodoWidgetConfigurationActivity : ComponentActivity() {
     public override fun onCreate(icicle: Bundle?) {
         super.onCreate(icicle)
 
+        // Find the widget id from the intent.
         appWidgetId = intent?.extras?.getInt(
             AppWidgetManager.EXTRA_APPWIDGET_ID,
             AppWidgetManager.INVALID_APPWIDGET_ID
         ) ?: AppWidgetManager.INVALID_APPWIDGET_ID
 
+        // If this activity was started with an intent without an app widget ID, just finish.
         if (appWidgetId == AppWidgetManager.INVALID_APPWIDGET_ID) {
             finish()
             return
         }
 
+        // Set the result to CANCELED.  This will cause the widget host to cancel
+        // out of the widget placement if the user presses the back button.
+        // Make sure we pass back the original appWidgetId.
         val resultData = Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
         setResult(RESULT_CANCELED, resultData)
 
@@ -106,7 +111,9 @@ class TodoWidgetConfigurationActivity : ComponentActivity() {
 
     private fun onWidgetContainerClicked(widgetConfig: WidgetConfig) {
         widgetConfig.saveToPrefs(this, appWidgetId)
+        // It is the responsibility of the configuration activity to update the app widget
 
+        // Make sure we pass back the original appWidgetId.
         val resultData = Intent(this, TodoWidgetReceiver::class.java)
         resultData.action = ActionsConstants.UPDATE_WIDGET
         resultData.putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)

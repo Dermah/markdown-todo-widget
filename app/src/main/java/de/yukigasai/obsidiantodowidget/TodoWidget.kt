@@ -147,6 +147,7 @@ class TodoWidget : GlanceAppWidget() {
                     val modifier = GlanceModifier.defaultWeight()
                     Text(
                         text = config.getArticleFileName().dropLast(3),
+                        // text = "${Counter(context, true).count} ${Counter(context, false).count} ${config.getArticleFileName().dropLast(3)}",
                         modifier = modifier.then(
                             GlanceModifier.clickable(actionRunCallback<OpenObsidianAction>())
                         ),
@@ -313,8 +314,10 @@ suspend fun refreshTodos(context: Context, glanceId: GlanceId) {
     val appWidgetId = glanceId.appWidgetId()
     val config = WidgetConfig.loadFromPrefs(context, appWidgetId)
 
+    // Update the todos from the file
     TodoRepo.updateTodos(config, appWidgetId)
 
+    // Update the reminder from the todos
     ReminderRepo.getInstance().update(context, TodoRepo.getTodos(appWidgetId).value)
 
     updateAppWidgetState(context, glanceId) { state ->
@@ -323,6 +326,7 @@ suspend fun refreshTodos(context: Context, glanceId: GlanceId) {
         }
     }
 
+    // Redraw widget
     TodoWidget().update(context, glanceId)
 }
 
