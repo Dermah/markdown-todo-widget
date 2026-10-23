@@ -25,6 +25,7 @@ import androidx.glance.GlanceTheme
 import androidx.glance.Image
 import androidx.glance.ImageProvider
 import androidx.glance.LocalContext
+import androidx.glance.action.Action
 import androidx.glance.action.ActionParameters
 import androidx.glance.action.actionParametersOf
 import androidx.glance.action.clickable
@@ -35,6 +36,7 @@ import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import androidx.glance.appwidget.action.ActionCallback
 import androidx.glance.appwidget.action.ToggleableStateKey
+import androidx.glance.appwidget.action.actionStartActivity
 import androidx.glance.appwidget.action.actionRunCallback
 import androidx.glance.appwidget.appWidgetBackground
 import androidx.glance.appwidget.cornerRadius
@@ -215,22 +217,49 @@ private fun CheckBoxItem(item: TodoItem, config: WidgetConfig) {
         return this.then(GlanceModifier.padding(4.dp))
     }
 
+    // Tasks with a link get their text split from the checkbox so tapping the text opens the link
+    val linkUri = item.getLinkUri(config.vaultName)
+    val linkStyle = TextStyle(
+        fontSize = 15.sp,
+        color = GlanceTheme.colors.primary,
+        textDecoration = TextDecoration.Underline,
+    )
+
     if(item.getStateEmoji() == "") {
 
         val prefs = currentState<Preferences>()
         val checked = prefs[booleanPreferencesKey(item.id.toString())] ?: item.isChecked
-        CheckBox(
-            text = item.getTodoText(),
-            style = TextStyle(GlanceTheme.colors.onBackground),
-            checked = checked,
-            colors = CheckboxDefaults.colors(),
-            onCheckedChange = actionRunCallback<CheckboxClickAction>(
-                actionParametersOf(
-                    toggledItemKey to item.id.toString()
-                ),
+        val onCheckedChange = actionRunCallback<CheckboxClickAction>(
+            actionParametersOf(
+                toggledItemKey to item.id.toString()
             ),
-            modifier = GlanceModifier.leftPad(config, item)
         )
+        if (linkUri == null) {
+            CheckBox(
+                text = item.getTodoText(),
+                style = TextStyle(GlanceTheme.colors.onBackground),
+                checked = checked,
+                colors = CheckboxDefaults.colors(),
+                onCheckedChange = onCheckedChange,
+                modifier = GlanceModifier.leftPad(config, item)
+            )
+        } else {
+            Row(
+                verticalAlignment = Alignment.Vertical.CenterVertically,
+                modifier = GlanceModifier.leftPad(config, item)
+            ) {
+                CheckBox(
+                    checked = checked,
+                    colors = CheckboxDefaults.colors(),
+                    onCheckedChange = onCheckedChange,
+                )
+                Text(
+                    text = item.getTodoText(),
+                    style = linkStyle,
+                    modifier = GlanceModifier.clickable(openLinkAction(linkUri))
+                )
+            }
+        }
     } else {
         Row (
             verticalAlignment = Alignment.Vertical.CenterVertically,
@@ -251,19 +280,24 @@ private fun CheckBoxItem(item: TodoItem, config: WidgetConfig) {
                 ))).then(GlanceModifier.width(30.dp))
             )
             Text(
-                text = item.name,
-                style = TextStyle(
+                text = item.getTodoText(),
+                style = linkUri?.let { linkStyle } ?: TextStyle(
                     fontSize = 15.sp,
                     color = GlanceTheme.colors.onSurface,
                 ),
-                modifier = GlanceModifier.clickable(actionRunCallback<CheckboxClickAction>(
-                    actionParametersOf(
-                        toggledItemKey to item.id.toString()
-                    ),
-                ))
+                modifier = GlanceModifier.clickable(linkUri?.let { openLinkAction(it) }
+                    ?: actionRunCallback<CheckboxClickAction>(
+                        actionParametersOf(
+                            toggledItemKey to item.id.toString()
+                        ),
+                    ))
             )
         }
     }
+}
+
+private fun openLinkAction(uri: String): Action {
+    return actionStartActivity(Intent(Intent.ACTION_VIEW, Uri.parse(uri)))
 }
 
 private val toggledItemKey = ActionParameters.Key<String>(KeysConstants.TOGGLE_ITEM_KEY)
