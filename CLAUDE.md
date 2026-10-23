@@ -8,7 +8,7 @@ Android home screen widget (Kotlin, Gradle) that reads Obsidian markdown files f
 
 - Namespace: `de.yukigasai.obsidiantodowidget`
 - Min SDK 26, Compile SDK 34
-- Version: 0.0.10
+- Version: 0.0.12
 
 ## Commands
 
