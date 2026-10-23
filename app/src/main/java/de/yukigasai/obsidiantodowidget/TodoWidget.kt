@@ -217,52 +217,44 @@ private fun CheckBoxItem(item: TodoItem, config: WidgetConfig) {
         return this.then(GlanceModifier.padding(4.dp))
     }
 
-    // Tasks with a link get their text split from the checkbox so tapping the text opens the link
+    // Tapping the text of a task with a link opens the link, otherwise it toggles the task
     val linkUri = item.getLinkUri(config.vaultName)
     val linkStyle = TextStyle(
         fontSize = 15.sp,
         color = GlanceTheme.colors.primary,
         textDecoration = TextDecoration.Underline,
     )
+    val toggleAction = actionRunCallback<CheckboxClickAction>(
+        actionParametersOf(
+            toggledItemKey to item.id.toString()
+        ),
+    )
 
     if(item.getStateEmoji() == "") {
 
         val prefs = currentState<Preferences>()
         val checked = prefs[booleanPreferencesKey(item.id.toString())] ?: item.isChecked
-        val onCheckedChange = actionRunCallback<CheckboxClickAction>(
-            actionParametersOf(
-                toggledItemKey to item.id.toString()
-            ),
-        )
-        if (linkUri == null) {
+        // Text sits beside the checkbox instead of inside it, so wrapped text keeps the box at the top
+        Row(
+            verticalAlignment = Alignment.Vertical.Top,
+            modifier = GlanceModifier.leftPad(config, item)
+        ) {
             CheckBox(
-                text = item.getTodoText(),
-                style = TextStyle(GlanceTheme.colors.onBackground),
                 checked = checked,
                 colors = CheckboxDefaults.colors(),
-                onCheckedChange = onCheckedChange,
-                modifier = GlanceModifier.leftPad(config, item)
+                onCheckedChange = toggleAction,
             )
-        } else {
-            Row(
-                verticalAlignment = Alignment.Vertical.CenterVertically,
-                modifier = GlanceModifier.leftPad(config, item)
-            ) {
-                CheckBox(
-                    checked = checked,
-                    colors = CheckboxDefaults.colors(),
-                    onCheckedChange = onCheckedChange,
-                )
-                Text(
-                    text = item.getTodoText(),
-                    style = linkStyle,
-                    modifier = GlanceModifier.clickable(openLinkAction(linkUri))
-                )
-            }
+            Text(
+                text = item.getTodoText(),
+                style = linkUri?.let { linkStyle } ?: TextStyle(GlanceTheme.colors.onBackground),
+                modifier = GlanceModifier
+                    .padding(top = checkboxTextTopPadding)
+                    .clickable(linkUri?.let { openLinkAction(it) } ?: toggleAction)
+            )
         }
     } else {
         Row (
-            verticalAlignment = Alignment.Vertical.CenterVertically,
+            verticalAlignment = Alignment.Vertical.Top,
         ){
             Text(
                 text = item.getStateEmoji(),
@@ -285,16 +277,17 @@ private fun CheckBoxItem(item: TodoItem, config: WidgetConfig) {
                     fontSize = 15.sp,
                     color = GlanceTheme.colors.onSurface,
                 ),
-                modifier = GlanceModifier.clickable(linkUri?.let { openLinkAction(it) }
-                    ?: actionRunCallback<CheckboxClickAction>(
-                        actionParametersOf(
-                            toggledItemKey to item.id.toString()
-                        ),
-                    ))
+                // Matches the top padding of the emoji so both start on the same line
+                modifier = GlanceModifier
+                    .padding(top = 4.dp)
+                    .clickable(linkUri?.let { openLinkAction(it) } ?: toggleAction)
             )
         }
     }
 }
+
+// Nudges the first line of text down to line up with the checkbox box; tune on a device if it looks off
+private val checkboxTextTopPadding = 6.dp
 
 private fun openLinkAction(uri: String): Action {
     return actionStartActivity(Intent(Intent.ACTION_VIEW, Uri.parse(uri)))
