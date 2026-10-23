@@ -95,6 +95,7 @@ jobs:
       with:
         tag_name: ${{ needs.resolve-tag.outputs.tag }}
         release_name: ${{ needs.resolve-tag.outputs.tag }} release
+        prerelease: ${{ contains(needs.resolve-tag.outputs.tag, '+') }}
     - name: Upload Release APK
       uses: actions/upload-release-asset@v1.0.1
       env:
