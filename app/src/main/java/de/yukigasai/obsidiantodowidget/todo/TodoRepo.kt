@@ -5,11 +5,22 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
 object TodoRepo {
-    private var _currentTodos = MutableStateFlow<List<TodoItem>>(emptyList())
-    val currentTodos: StateFlow<List<TodoItem>> get() = _currentTodos
-    fun updateTodos(config: WidgetConfig) {
-        if(!config.isConfigured())return
+    private val todosByWidget = mutableMapOf<Int, MutableStateFlow<List<TodoItem>>>()
+    private val debugByWidget = mutableMapOf<Int, String>()
 
-        _currentTodos.value = TodoFactory(config).getTodosFromFile()
+    fun getTodos(appWidgetId: Int): StateFlow<List<TodoItem>> =
+        todosByWidget.getOrPut(appWidgetId) { MutableStateFlow(emptyList()) }
+
+    fun getDebugInfo(appWidgetId: Int): String = debugByWidget[appWidgetId] ?: ""
+
+    fun updateTodos(config: WidgetConfig, appWidgetId: Int) {
+        if (!config.isConfigured()) {
+            todosByWidget.getOrPut(appWidgetId) { MutableStateFlow(emptyList()) }.value = emptyList()
+            debugByWidget[appWidgetId] = "Widget not configured.\nSet vault name, folder, and file."
+            return
+        }
+        val result = TodoFactory(config).getTodosFromFile()
+        todosByWidget.getOrPut(appWidgetId) { MutableStateFlow(emptyList()) }.value = result.todos
+        debugByWidget[appWidgetId] = result.debugInfo
     }
 }

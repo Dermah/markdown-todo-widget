@@ -2,6 +2,8 @@ package de.yukigasai.obsidiantodowidget.todo
 
 import de.yukigasai.obsidiantodowidget.WidgetConfig
 import de.yukigasai.obsidiantodowidget.util.FsHelper
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 import kotlin.text.Regex.Companion.escape
 
 data class TodoItem(val id: Int, val name:String, val state:String, var isChecked: Boolean, var offSet: String, var count: Int = 0, val repeats: Int?) {
@@ -10,8 +12,10 @@ data class TodoItem(val id: Int, val name:String, val state:String, var isChecke
 
         // Allow items to be unchecked if they are already set to done
         if(this.isChecked) {
+            // Strip completion date suffix (✅ YYYY-MM-DD) if present, regardless of current config
+            val nameWithoutCompletion = this.name.replace(Regex("\\s*✅\\s*\\d{4}-\\d{2}-\\d{2}\\s*$"), "")
             val regex = Regex("- \\[[xX]] ${escape(this.name)}\$", RegexOption.MULTILINE)
-            val newFileData = originalFile.replace(regex, "- [ ] ${this.name}")
+            val newFileData = originalFile.replace(regex, "- [ ] $nameWithoutCompletion")
             FsHelper.overwriteFile(config.getFullPath(), newFileData)
             return
         }
@@ -19,7 +23,10 @@ data class TodoItem(val id: Int, val name:String, val state:String, var isChecke
         // If not repeat allow item to be checked
         if(this.repeats == null && !this.isChecked) {
             val regex = Regex("- \\[[^xX]] ${escape(this.name)}\$", RegexOption.MULTILINE)
-            val newFileData = originalFile.replace(regex, "- [x] ${this.name}")
+            val completionSuffix = if (config.addCompletionDate) {
+                " ✅ ${LocalDate.now().format(DateTimeFormatter.ISO_LOCAL_DATE)}"
+            } else ""
+            val newFileData = originalFile.replace(regex, "- [x] ${this.name}$completionSuffix")
             FsHelper.overwriteFile(config.getFullPath(), newFileData)
             return
         }

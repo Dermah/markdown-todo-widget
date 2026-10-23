@@ -2,6 +2,7 @@ package de.yukigasai.obsidiantodowidget.reminder
 
 import android.annotation.SuppressLint
 import android.app.AlarmManager
+import android.appwidget.AppWidgetManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
@@ -11,7 +12,7 @@ import de.yukigasai.obsidiantodowidget.todo.TodoItem
 import de.yukigasai.obsidiantodowidget.util.ActionsConstants
 import de.yukigasai.obsidiantodowidget.util.ExtrasConstants
 
-data class Reminder (val todo: TodoItem, val title: String, val date: Long, val dateText: String, var pendingIntent: PendingIntent? = null) {
+data class Reminder (val todo: TodoItem, val title: String, val date: Long, val dateText: String, val appWidgetId: Int = AppWidgetManager.INVALID_APPWIDGET_ID, var pendingIntent: PendingIntent? = null) {
 
     @SuppressLint("ScheduleExactAlarm")
     fun register(context: Context) {
@@ -23,6 +24,7 @@ data class Reminder (val todo: TodoItem, val title: String, val date: Long, val 
         intent.putExtra(ExtrasConstants.NOTIFICATION_TITLE, this.title)
         intent.putExtra(ExtrasConstants.NOTIFICATION_MESSAGE, this.dateText)
         intent.putExtra(ExtrasConstants.NOTIFICATION_TODO, gson.toJson(todo))
+        intent.putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, this.appWidgetId)
 
         // Create a pending intent that will be triggered when the alarm goes off
         val pendingIntent =

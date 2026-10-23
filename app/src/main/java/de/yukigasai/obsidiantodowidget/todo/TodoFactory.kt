@@ -1,7 +1,12 @@
 package de.yukigasai.obsidiantodowidget.todo
 
-import de.yukigasai.obsidiantodowidget.util.FsHelper.loadTextData
+import android.os.Environment
 import de.yukigasai.obsidiantodowidget.WidgetConfig
+import de.yukigasai.obsidiantodowidget.util.WidgetLogger
+import java.io.File
+import java.nio.charset.Charset
+
+data class TodoResult(val todos: List<TodoItem>, val debugInfo: String)
 
 data class TodoFactory(val config: WidgetConfig) {
 
@@ -45,9 +50,29 @@ data class TodoFactory(val config: WidgetConfig) {
             }.toList()
     }
 
-    // Public function to get the Todolist
-    fun getTodosFromFile(): List<TodoItem>{
-        val fileContent = loadTextData(config)
-        return parseTodos(fileContent)
+    // Public function to get the Todolist with debug info
+    fun getTodosFromFile(): TodoResult {
+        val absPath = "${Environment.getExternalStorageDirectory().absolutePath}${config.getFullPath()}"
+        val file = File(absPath)
+
+        if (!file.exists()) {
+            WidgetLogger.warn("File not found: $absPath")
+            return TodoResult(emptyList(), "File not found:\n$absPath")
+        }
+
+        return try {
+            val content = file.readText(Charset.defaultCharset())
+            val todos = parseTodos(content)
+            val headerInfo = if (config.header.isNotBlank()) " (header: \"${config.header}\")" else ""
+            val debugInfo = if (todos.isEmpty()) {
+                "File found (${content.length} chars)$headerInfo\nNo todos matched.\n$absPath"
+            } else {
+                "Loaded ${todos.size} todos"
+            }
+            TodoResult(todos, debugInfo)
+        } catch (e: Exception) {
+            WidgetLogger.error("TodoFactory read error: ${e.message}")
+            TodoResult(emptyList(), "Error reading file:\n${e.message}")
+        }
     }
 }

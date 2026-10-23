@@ -28,12 +28,12 @@ class ReminderRepo private constructor() {
     }
 
 
-    fun update(context: Context, todoItems: List<TodoItem>){
+    fun update(context: Context, todoItems: List<TodoItem>, appWidgetId: Int){
         clearAll(context)
         val reminderFactory = ReminderFactory()
 
         for (todoItem in todoItems) {
-            val reminder = reminderFactory.createFromTodo(todoItem)
+            val reminder = reminderFactory.createFromTodo(todoItem, appWidgetId)
             if (reminder != null) {
                 reminder.register(context)
                 reminderList.add(reminder)
