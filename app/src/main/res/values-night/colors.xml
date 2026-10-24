@@ -2,4 +2,5 @@
 <resources>
     <color name="white">#FFFFFFFF</color>
     <color name="light_kinda_blue">#BDC2FF</color>
+    <color name="widget_background">#FF211F26</color>
 </resources>

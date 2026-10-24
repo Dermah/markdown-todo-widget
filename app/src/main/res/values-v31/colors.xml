@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Wallpaper-tinted widget surface, the same tone Google's own widgets use -->
+    <color name="widget_background">@android:color/system_accent2_50</color>
+</resources>

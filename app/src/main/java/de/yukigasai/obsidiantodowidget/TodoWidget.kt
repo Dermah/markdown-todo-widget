@@ -145,50 +145,14 @@ class TodoWidget : GlanceAppWidget() {
             Column(
                 modifier = GlanceModifier
                     .fillMaxSize()
+                    // No padding: the list runs to the rounded edges and tap highlights span the full
+                    // width, like Keep and Calendar; rows and the header inset their own content
                     .appWidgetBackground()
-                    .padding(4.dp)
-                    .background(GlanceTheme.colors.background)
+                    .background(R.color.widget_background)
                     .appWidgetBackgroundCornerRadius()
             ) {
-                Row(
-                    modifier = GlanceModifier.fillMaxWidth().padding(4.dp),
-                    verticalAlignment = Alignment.Vertical.CenterVertically
-                ) {
-                    val modifier = GlanceModifier.defaultWeight()
-                    Text(
-                        text = config.getArticleFileName().dropLast(3),
-                        // text = "${Counter(context, true).count} ${Counter(context, false).count} ${config.getArticleFileName().dropLast(3)}",
-                        modifier = modifier.then(
-                            GlanceModifier.clickable(actionRunCallback<OpenObsidianAction>())
-                        ),
-                        maxLines = 1,
-                        style = TextStyle(
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 16.sp,
-                            color = GlanceTheme.colors.primary
-                        )
-                    )
-                    Box(
-                        modifier = GlanceModifier
-                            // Pill shaped like the Google Calendar widget's add button
-                            .width(56.dp)
-                            .height(36.dp)
-                            .cornerRadius(18.dp)
-                            .background(GlanceTheme.colors.primary)
-                            .clickable(actionStartActivity<AddTodoActivity>(
-                                actionParametersOf(addTodoWidgetIdKey to appWidgetId)
-                            )),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Image(
-                            provider = ImageProvider(R.drawable.add),
-                            contentDescription = "Add task",
-                            colorFilter = ColorFilter.tint(GlanceTheme.colors.onPrimary),
-                            modifier = GlanceModifier.size(24.dp)
-                        )
-                    }
-                }
                 if (todos.isEmpty()) {
+                    Header(config, appWidgetId)
                     Text(
                         text = TodoRepo.getDebugInfo(appWidgetId).ifEmpty { "No todos" },
                         style = TextStyle(
@@ -197,7 +161,9 @@ class TodoWidget : GlanceAppWidget() {
                         )
                     )
                 } else {
+                    // The header is the first list item so it scrolls away with the tasks, like the Calendar widget
                     LazyColumn {
+                        item { Header(config, appWidgetId) }
                         items(todos) { todoItem ->
                             if(!todoItem.isChecked || !config.hideDoneTasks) {
                                 CheckBoxItem(todoItem, config)
@@ -211,21 +177,60 @@ class TodoWidget : GlanceAppWidget() {
 }
 
 @Composable
+private fun Header(config: WidgetConfig, appWidgetId: Int) {
+    Row(
+        modifier = GlanceModifier.fillMaxWidth().padding(start = 8.dp, top = 8.dp, end = 8.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.Vertical.CenterVertically
+    ) {
+        Text(
+            text = config.getArticleFileName().dropLast(3),
+            modifier = GlanceModifier.defaultWeight().clickable(actionRunCallback<OpenObsidianAction>()),
+            maxLines = 1,
+            style = TextStyle(
+                fontWeight = FontWeight.Bold,
+                fontSize = 16.sp,
+                color = GlanceTheme.colors.primary
+            )
+        )
+        Box(
+            modifier = GlanceModifier
+                // Pill shaped like the Google Calendar widget's add button
+                .width(52.dp)
+                .height(32.dp)
+                .cornerRadius(16.dp)
+                .background(GlanceTheme.colors.primary)
+                .clickable(actionStartActivity<AddTodoActivity>(
+                    actionParametersOf(addTodoWidgetIdKey to appWidgetId)
+                )),
+            contentAlignment = Alignment.Center
+        ) {
+            Image(
+                provider = ImageProvider(R.drawable.add),
+                contentDescription = "Add task",
+                colorFilter = ColorFilter.tint(GlanceTheme.colors.onPrimary),
+                modifier = GlanceModifier.size(24.dp)
+            )
+        }
+    }
+}
+
+@Composable
 private fun CheckBoxItem(item: TodoItem, config: WidgetConfig) {
 
     fun GlanceModifier.leftPad(config: WidgetConfig, item: TodoItem): GlanceModifier {
         if (!config.hideDoneTasks) {
             return this.then(GlanceModifier.padding(
-                start = (12 * (item.offSet.length - 1) + 8).dp,
+                start = (12 * (item.offSet.length - 1) + 12).dp,
                 top = 4.dp,
-                end = 4.dp,
+                end = 8.dp,
                 bottom = 4.dp,
             ))
         }
-        return this.then(GlanceModifier.padding(4.dp))
+        return this.then(GlanceModifier.padding(start = 8.dp, top = 4.dp, end = 8.dp, bottom = 4.dp))
     }
 
-    // Tapping the text of a task with a link opens the link, otherwise it toggles the task
+    // Tapping a task's row opens its link, otherwise it toggles the task.
+    // The whole row is clickable so the tap highlight spans the widget's width, like Keep.
     val linkUri = item.getLinkUri(config.vaultName)
     val linkStyle = TextStyle(
         color = GlanceTheme.colors.primary,
@@ -236,6 +241,7 @@ private fun CheckBoxItem(item: TodoItem, config: WidgetConfig) {
             toggledItemKey to item.id.toString()
         ),
     )
+    val rowAction = linkUri?.let { openLinkAction(it) } ?: toggleAction
 
     if(item.getStateEmoji() == "") {
 
@@ -244,7 +250,7 @@ private fun CheckBoxItem(item: TodoItem, config: WidgetConfig) {
         // Text sits beside the checkbox instead of inside it, so wrapped text keeps the box at the top
         Row(
             verticalAlignment = Alignment.Vertical.Top,
-            modifier = GlanceModifier.leftPad(config, item)
+            modifier = GlanceModifier.fillMaxWidth().clickable(rowAction).leftPad(config, item)
         ) {
             CheckBox(
                 checked = checked,
@@ -254,14 +260,13 @@ private fun CheckBoxItem(item: TodoItem, config: WidgetConfig) {
             Text(
                 text = item.getTodoText(),
                 style = linkUri?.let { linkStyle } ?: TextStyle(GlanceTheme.colors.onBackground),
-                modifier = GlanceModifier
-                    .padding(top = checkboxTextTopPadding)
-                    .clickable(linkUri?.let { openLinkAction(it) } ?: toggleAction)
+                modifier = GlanceModifier.padding(top = checkboxTextTopPadding)
             )
         }
     } else {
         Row (
             verticalAlignment = Alignment.Vertical.Top,
+            modifier = GlanceModifier.fillMaxWidth().clickable(rowAction)
         ){
             Text(
                 text = item.getStateEmoji(),
@@ -285,9 +290,7 @@ private fun CheckBoxItem(item: TodoItem, config: WidgetConfig) {
                     color = GlanceTheme.colors.onSurface,
                 ),
                 // Matches the top padding of the emoji so both start on the same line
-                modifier = GlanceModifier
-                    .padding(top = 4.dp)
-                    .clickable(linkUri?.let { openLinkAction(it) } ?: toggleAction)
+                modifier = GlanceModifier.padding(top = 4.dp)
             )
         }
     }
