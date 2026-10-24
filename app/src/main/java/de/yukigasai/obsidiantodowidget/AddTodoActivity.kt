@@ -35,6 +35,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
@@ -111,7 +112,13 @@ private fun AddTodoSheet(onDismiss: () -> Unit, onAdd: (String) -> String?) {
         }
     }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+    // The screen is dimmed by the activity window's system dim (see the theme) rather than the
+    // sheet's scrim, which belongs to the sheet's window and slid in with it
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        scrimColor = Color.Transparent
+    ) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(start = 24.dp, end = 16.dp, bottom = 24.dp),
             verticalAlignment = Alignment.Top
