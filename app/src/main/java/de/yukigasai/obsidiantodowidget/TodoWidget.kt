@@ -158,17 +158,46 @@ class TodoWidget : GlanceAppWidget() {
                     )
                 } else {
                     // The header is the first list item so it scrolls away with the tasks, like the Calendar widget
+                    val visible = todos.filter { !it.isChecked || !config.hideDoneTasks }
+                    val shown = if (config.taskLimit > 0) visible.take(config.taskLimit) else visible
                     LazyColumn {
                         item { Header(config, appWidgetId) }
-                        items(todos) { todoItem ->
-                            if(!todoItem.isChecked || !config.hideDoneTasks) {
-                                CheckBoxItem(todoItem, config)
-                            }
-                        }
+                        items(shown) { todoItem -> CheckBoxItem(todoItem, config) }
+                        item { Footer(hiddenCount = visible.size - shown.size) }
                     }
                 }
             }
         }
+    }
+}
+
+// "See more" opens the note (or "Open note" when nothing is hidden); "Refresh" re-reads it
+@Composable
+private fun Footer(hiddenCount: Int) {
+    val style = TextStyle(
+        fontWeight = FontWeight.Medium,
+        fontSize = 14.sp,
+        color = GlanceTheme.colors.primary
+    )
+    Row(
+        modifier = GlanceModifier.fillMaxWidth(),
+        verticalAlignment = Alignment.Vertical.CenterVertically
+    ) {
+        Text(
+            text = if (hiddenCount > 0) "See $hiddenCount more" else "Open note",
+            style = style,
+            modifier = GlanceModifier
+                .defaultWeight()
+                .clickable(actionRunCallback<OpenObsidianAction>())
+                .padding(start = 12.dp, top = 12.dp, end = 8.dp, bottom = 12.dp)
+        )
+        Text(
+            text = "Refresh",
+            style = style,
+            modifier = GlanceModifier
+                .clickable(actionRunCallback<RefreshAction>())
+                .padding(start = 8.dp, top = 12.dp, end = 12.dp, bottom = 12.dp)
+        )
     }
 }
 
@@ -336,6 +365,16 @@ class CheckboxClickAction : ActionCallback {
 
         val toggledItem = TodoRepo.getTodos(appWidgetId).value[toggledItemKey.toInt()]
         toggledItem.updateInFile(config)
+        refreshTodos(context, glanceId)
+    }
+}
+
+class RefreshAction : ActionCallback {
+    override suspend fun onAction(
+        context: Context,
+        glanceId: GlanceId,
+        parameters: ActionParameters
+    ) {
         refreshTodos(context, glanceId)
     }
 }
