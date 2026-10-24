@@ -18,6 +18,7 @@ import androidx.core.content.ContextCompat.registerReceiver
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.glance.ColorFilter
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
@@ -76,6 +77,9 @@ import de.yukigasai.obsidiantodowidget.util.OnScreenReceiver
 import kotlinx.coroutines.runBlocking
 
 private val widgetIdKey = intPreferencesKey("appWidgetId")
+// Changed on every refresh so the widget recomposes and re-reads its config,
+// even when the task list itself is unchanged (e.g. only a setting changed)
+private val refreshedAtKey = longPreferencesKey("refreshedAt")
 private val addTodoWidgetIdKey = ActionParameters.Key<Int>(AppWidgetManager.EXTRA_APPWIDGET_ID)
 
 // Extract the underlying appWidgetId integer from GlanceId via reflection.
@@ -133,6 +137,7 @@ class TodoWidget : GlanceAppWidget() {
     fun Content() {
         val prefs = currentState<Preferences>()
         val appWidgetId = prefs[widgetIdKey] ?: AppWidgetManager.INVALID_APPWIDGET_ID
+        prefs[refreshedAtKey] // read so a refresh recomposes this, and the config below is re-read
         val todos by TodoRepo.getTodos(appWidgetId).collectAsState()
         val context = LocalContext.current
         val config = WidgetConfig.loadFromPrefs(context, appWidgetId)
@@ -397,6 +402,7 @@ suspend fun refreshTodos(context: Context, glanceId: GlanceId) {
         for(todo in TodoRepo.getTodos(appWidgetId).value) {
             state[booleanPreferencesKey(todo.id.toString())] = todo.isChecked
         }
+        state[refreshedAtKey] = System.currentTimeMillis()
     }
 
     // Redraw widget

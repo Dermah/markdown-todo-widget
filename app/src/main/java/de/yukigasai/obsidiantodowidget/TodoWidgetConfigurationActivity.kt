@@ -4,12 +4,45 @@ import android.app.Activity
 import android.appwidget.AppWidgetManager
 import android.content.Intent
 import android.os.Bundle
-import android.text.Editable
-import android.text.TextWatcher
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
-import de.yukigasai.obsidiantodowidget.databinding.ActivityWidgetConfigureBinding
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import de.yukigasai.obsidiantodowidget.ui.theme.ObsidianTodoWidgetTheme
 import de.yukigasai.obsidiantodowidget.util.ActionsConstants
 import de.yukigasai.obsidiantodowidget.util.WidgetLogger
 
@@ -37,80 +70,15 @@ class TodoWidgetConfigurationActivity : ComponentActivity() {
         val resultData = Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
         setResult(RESULT_CANCELED, resultData)
 
-        // Drawn edge to edge (enforced from targetSdk 35); the layout's fitsSystemWindows keeps it clear of the bars
+        // Drawn edge to edge (enforced from targetSdk 35); content is padded clear of the system bars
         enableEdgeToEdge()
-        val binding = ActivityWidgetConfigureBinding.inflate(layoutInflater)
-        setContentView(binding.root)
-
         val config = WidgetConfig.loadFromPrefs(this, appWidgetId)
-
-        binding.etConfigVaultName.setText(config.vaultName)
-        binding.etConfigFolderPath.setText(config.folder)
-        binding.etConfigFileName.setText(config.fileName)
-        binding.switchConfigHideDone.isChecked = config.hideDoneTasks
-        binding.switchConfigAddCompletionDate.isChecked = config.addCompletionDate
-        binding.etConfigHeader.setText(config.header)
-        binding.switchConfigIncludeSubHeader.isClickable = binding.etConfigHeader.text.isNotBlank()
-        binding.switchConfigIncludeSubHeader.isActivated = binding.etConfigHeader.text.isNotBlank()
-        binding.switchConfigIncludeSubHeader.isEnabled = binding.etConfigHeader.text.isNotBlank()
-        binding.switchConfigIncludeSubHeader.isChecked = config.includeSubHeader
-
-        // Folder picker — sets folder path field
-        val folderLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-            if (result.resultCode == Activity.RESULT_OK) {
-                val url = "/${result.data?.data?.path?.split(":")?.last()?.replace("/storage/emulated/0/", "")}/"
-                binding.etConfigFolderPath.setText(url)
-            } else {
-                WidgetLogger.warn("Select Folder Intent resulted in ${result.resultCode}")
+        setContent {
+            ObsidianTodoWidgetTheme {
+                Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                    ConfigScreen(config, onSave = ::onWidgetContainerClicked)
+                }
             }
-        }
-
-        // File picker — sets both folder path and file name fields
-        val fileLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-            if (result.resultCode == Activity.RESULT_OK) {
-                val path = result.data?.data?.path?.split(":")?.last()
-                    ?: return@registerForActivityResult
-                val folderPath = "/${path.substringBeforeLast("/")}/"
-                val fileName = path.substringAfterLast("/").removeSuffix(".md")
-                binding.etConfigFolderPath.setText(folderPath)
-                binding.etConfigFileName.setText(fileName)
-            } else {
-                WidgetLogger.warn("Select File Intent resulted in ${result.resultCode}")
-            }
-        }
-
-        binding.btnConfigSelectFolder.setOnClickListener {
-            val i = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)
-            folderLauncher.launch(Intent.createChooser(i, "Choose folder"))
-        }
-
-        binding.btnConfigSelectFile.setOnClickListener {
-            val i = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
-                addCategory(Intent.CATEGORY_OPENABLE)
-                type = "*/*"
-            }
-            fileLauncher.launch(Intent.createChooser(i, "Choose markdown file"))
-        }
-
-        binding.etConfigHeader.addTextChangedListener(object : TextWatcher {
-            override fun afterTextChanged(s: Editable) {
-                binding.switchConfigIncludeSubHeader.isClickable = s.isNotBlank()
-                binding.switchConfigIncludeSubHeader.isActivated = s.isNotBlank()
-                binding.switchConfigIncludeSubHeader.isEnabled = s.isNotBlank()
-            }
-            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
-            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
-        })
-
-        binding.btnConfigCreate.setOnClickListener {
-            config.vaultName = binding.etConfigVaultName.text.toString()
-            config.folder = binding.etConfigFolderPath.text.toString()
-            config.fileName = binding.etConfigFileName.text.toString()
-            config.hideDoneTasks = binding.switchConfigHideDone.isChecked
-            config.addCompletionDate = binding.switchConfigAddCompletionDate.isChecked
-            config.header = binding.etConfigHeader.text.toString()
-            config.includeSubHeader = binding.switchConfigIncludeSubHeader.isChecked
-            onWidgetContainerClicked(config)
         }
     }
 
@@ -127,5 +95,177 @@ class TodoWidgetConfigurationActivity : ComponentActivity() {
 
         sendBroadcast(Intent(resultData))
         finish()
+    }
+}
+
+@Composable
+private fun ConfigScreen(config: WidgetConfig, onSave: (WidgetConfig) -> Unit) {
+    var vaultName by remember { mutableStateOf(config.vaultName) }
+    var folder by remember { mutableStateOf(config.folder) }
+    var fileName by remember { mutableStateOf(config.fileName) }
+    var header by remember { mutableStateOf(config.header) }
+    var includeSubHeader by remember { mutableStateOf(config.includeSubHeader) }
+    var hideDoneTasks by remember { mutableStateOf(config.hideDoneTasks) }
+    var addCompletionDate by remember { mutableStateOf(config.addCompletionDate) }
+    var taskLimit by remember { mutableStateOf(config.taskLimit.toString()) }
+
+    // Folder picker — sets folder path field
+    val folderLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            folder = "/${result.data?.data?.path?.split(":")?.last()?.replace("/storage/emulated/0/", "")}/"
+        } else {
+            WidgetLogger.warn("Select Folder Intent resulted in ${result.resultCode}")
+        }
+    }
+
+    // File picker — sets both folder path and file name fields
+    val fileLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            val path = result.data?.data?.path?.split(":")?.last()
+                ?: return@rememberLauncherForActivityResult
+            folder = "/${path.substringBeforeLast("/")}/"
+            fileName = path.substringAfterLast("/").removeSuffix(".md")
+        } else {
+            WidgetLogger.warn("Select File Intent resulted in ${result.resultCode}")
+        }
+    }
+
+    Column(
+        modifier = Modifier
+            .safeDrawingPadding()
+            .imePadding()
+            .verticalScroll(rememberScrollState())
+            .padding(24.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Text(stringResource(R.string.config_header), style = MaterialTheme.typography.headlineSmall)
+        Spacer(Modifier.height(4.dp))
+
+        OutlinedTextField(
+            value = vaultName,
+            onValueChange = { vaultName = it },
+            label = { Text(stringResource(R.string.config_vault_name_hint)) },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth()
+        )
+        FieldWithButton(
+            value = folder,
+            onValueChange = { folder = it },
+            label = stringResource(R.string.config_folder_path_hint),
+            buttonText = stringResource(R.string.config_select_button),
+            onClick = {
+                folderLauncher.launch(Intent.createChooser(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), "Choose folder"))
+            }
+        )
+        FieldWithButton(
+            value = fileName,
+            onValueChange = { fileName = it },
+            label = stringResource(R.string.config_file_name_hint),
+            buttonText = stringResource(R.string.config_browse_button),
+            onClick = {
+                val i = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                    addCategory(Intent.CATEGORY_OPENABLE)
+                    type = "*/*"
+                }
+                fileLauncher.launch(Intent.createChooser(i, "Choose markdown file"))
+            }
+        )
+        OutlinedTextField(
+            value = header,
+            onValueChange = { header = it },
+            label = { Text(stringResource(R.string.config_header_hint)) },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth()
+        )
+        SwitchRow(
+            text = stringResource(R.string.config_sub_header_text),
+            checked = includeSubHeader,
+            enabled = header.isNotBlank(),
+            onCheckedChange = { includeSubHeader = it }
+        )
+        SwitchRow(
+            text = stringResource(R.string.config_hide_done_text),
+            checked = hideDoneTasks,
+            onCheckedChange = { hideDoneTasks = it }
+        )
+        SwitchRow(
+            text = stringResource(R.string.config_add_completion_date_text),
+            checked = addCompletionDate,
+            onCheckedChange = { addCompletionDate = it }
+        )
+        OutlinedTextField(
+            value = taskLimit,
+            onValueChange = { new -> taskLimit = new.filter { it.isDigit() }.take(3) },
+            label = { Text(stringResource(R.string.config_task_limit_hint)) },
+            supportingText = { Text(stringResource(R.string.config_task_limit_help)) },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            modifier = Modifier.fillMaxWidth()
+        )
+
+        Spacer(Modifier.height(4.dp))
+        Button(
+            onClick = {
+                config.vaultName = vaultName
+                config.folder = folder
+                config.fileName = fileName
+                config.header = header
+                config.includeSubHeader = includeSubHeader
+                config.hideDoneTasks = hideDoneTasks
+                config.addCompletionDate = addCompletionDate
+                config.taskLimit = taskLimit.toIntOrNull() ?: 0
+                onSave(config)
+            },
+            modifier = Modifier.fillMaxWidth()
+        ) { Text(stringResource(R.string.config_create_button)) }
+    }
+}
+
+@Composable
+private fun FieldWithButton(
+    value: String,
+    onValueChange: (String) -> Unit,
+    label: String,
+    buttonText: String,
+    onClick: () -> Unit
+) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        OutlinedTextField(
+            value = value,
+            onValueChange = onValueChange,
+            label = { Text(label) },
+            singleLine = true,
+            modifier = Modifier.weight(1f)
+        )
+        // Same width for both buttons so the fields beside them line up
+        OutlinedButton(onClick = onClick, modifier = Modifier.padding(start = 12.dp, top = 8.dp).width(104.dp)) {
+            Text(buttonText)
+        }
+    }
+}
+
+// The whole row toggles the switch, so the label is a tap target too
+@Composable
+private fun SwitchRow(
+    text: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    enabled: Boolean = true
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onCheckedChange)
+            .padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.bodyLarge,
+            color = if (enabled) MaterialTheme.colorScheme.onSurface
+                else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
+            modifier = Modifier.weight(1f).padding(end = 16.dp)
+        )
+        Switch(checked = checked, onCheckedChange = null, enabled = enabled)
     }
 }
