@@ -1,54 +1,31 @@
 package de.yukigasai.obsidiantodowidget.todo
 
 import de.yukigasai.obsidiantodowidget.WidgetConfig
-import de.yukigasai.obsidiantodowidget.util.FsHelper
 import java.net.URLEncoder
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
-import kotlin.text.Regex.Companion.escape
 
-data class TodoItem(val id: Int, val name:String, val state:String, var isChecked: Boolean, var offSet: String, var count: Int = 0, val repeats: Int?) {
-    fun updateInFile(config: WidgetConfig) {
-        val originalFile = FsHelper.loadTextData(config)
-
-        // Allow items to be unchecked if they are already set to done
-        if(this.isChecked) {
+// occurrence: how many earlier tasks in the same section have the same text, so identical tasks
+// can be told apart when one of them is toggled
+data class TodoItem(val id: Int, val name:String, val state:String, var isChecked: Boolean, var offSet: String, var count: Int = 0, val repeats: Int?, val occurrence: Int = 0) {
+    // The task's line after a tap: unchecks a done task, counts up a repeating task, otherwise checks it
+    fun toggledLine(config: WidgetConfig): String {
+        if (this.isChecked) {
             // Strip completion date suffix (✅ YYYY-MM-DD) if present, regardless of current config
             val nameWithoutCompletion = this.name.replace(Regex("\\s*✅\\s*\\d{4}-\\d{2}-\\d{2}\\s*$"), "")
-            val regex = Regex("- \\[[xX]] ${escape(this.name)}\$", RegexOption.MULTILINE)
-            val newFileData = originalFile.replace(regex, "- [ ] $nameWithoutCompletion")
-            FsHelper.overwriteFile(config.getFullPath(), newFileData)
-            return
+            return "$offSet- [ ] $nameWithoutCompletion"
         }
 
-        // If not repeat allow item to be checked
-        if(this.repeats == null && !this.isChecked) {
-            val regex = Regex("- \\[[^xX]] ${escape(this.name)}\$", RegexOption.MULTILINE)
+        if (this.repeats == null) {
             val completionSuffix = if (config.addCompletionDate) {
                 " ✅ ${LocalDate.now().format(DateTimeFormatter.ISO_LOCAL_DATE)}"
             } else ""
-            val newFileData = originalFile.replace(regex, "- [x] ${this.name}$completionSuffix")
-            FsHelper.overwriteFile(config.getFullPath(), newFileData)
-            return
+            return "$offSet- [x] ${this.name}$completionSuffix"
         }
 
-        this.count+=1
-
-        // Check item if the repeat count is reached
-        if(this.repeats != null && this.count >= this.repeats) {
-            val regex = Regex("- \\[[^xX]] ${escape(this.name)}\$", RegexOption.MULTILINE)
-            val newFileData = originalFile.replace(regex, "- [x] ${this.name}")
-            FsHelper.overwriteFile(config.getFullPath(), newFileData)
-            return
-        }
-
-        // Increment the count if item is clicked
-        if(this.repeats != null && this.count < this.repeats) {
-            val regex = Regex("- \\[[^xX]] ${escape(this.name)}\$", RegexOption.MULTILINE)
-            val newFileData = originalFile.replace(regex, "- [${this.count}] ${this.name}")
-            FsHelper.overwriteFile(config.getFullPath(), newFileData)
-            return
-        }
+        // Repeating task: check it once the repeat count is reached, otherwise count up
+        val newCount = this.count + 1
+        return if (newCount >= this.repeats) "$offSet- [x] ${this.name}" else "$offSet- [$newCount] ${this.name}"
     }
 
     fun getStateEmoji(): String {

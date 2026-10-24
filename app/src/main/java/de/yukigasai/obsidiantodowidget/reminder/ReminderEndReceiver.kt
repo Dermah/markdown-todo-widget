@@ -9,6 +9,7 @@ import android.appwidget.AppWidgetManager
 import de.yukigasai.obsidiantodowidget.util.ActionsConstants
 import de.yukigasai.obsidiantodowidget.util.ExtrasConstants
 import de.yukigasai.obsidiantodowidget.WidgetConfig
+import de.yukigasai.obsidiantodowidget.todo.TodoFactory
 import de.yukigasai.obsidiantodowidget.todo.TodoItem
 import de.yukigasai.obsidiantodowidget.util.WidgetLogger
 
@@ -27,7 +28,7 @@ object ReminderEndReceiver : SimpleReceiver {
             intent.getStringExtra(ExtrasConstants.NOTIFICATION_TODO),
             TodoItem::class.java
         )
-        todo.updateInFile(config)
+        TodoFactory(config).toggleTodoInFile(todo.name, todo.occurrence)
         Toast.makeText(context, "Marked ${todo.name} as done.", Toast.LENGTH_SHORT).show()
 
         NotificationManagerCompat.from(context).cancel(null, todo.name.hashCode())

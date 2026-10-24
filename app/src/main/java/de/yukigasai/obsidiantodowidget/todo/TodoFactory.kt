@@ -2,6 +2,7 @@ package de.yukigasai.obsidiantodowidget.todo
 
 import android.os.Environment
 import de.yukigasai.obsidiantodowidget.WidgetConfig
+import de.yukigasai.obsidiantodowidget.util.FsHelper
 import de.yukigasai.obsidiantodowidget.util.WidgetLogger
 import java.io.File
 import java.nio.charset.Charset
@@ -34,28 +35,50 @@ data class TodoFactory(val config: WidgetConfig) {
         return start to match2.range.first
     }
 
-    // Optionally reduce the content of the file to the selected heading
-    private fun filterFileContentForHeader(fileContent: String): String {
-        val (start, end) = findSection(fileContent) ?: return ""
-        return fileContent.substring(start, end)
+    private fun toTodoItem(todo: MatchResult, index: Int, occurrence: Int) = TodoItem(
+        id = index,
+        name = todo.groupValues[3],
+        state = todo.groupValues[2],
+        isChecked = todo.groupValues[2] == "x" || todo.groupValues[2] == "X",
+        offSet = todo.groupValues[1],
+        count = todo.groupValues[2].toIntOrNull() ?: 0,
+        repeats = todo.groupValues[4].toIntOrNull(),
+        occurrence = occurrence,
+    )
+
+    // Create list of todos from the content in the file, limited to the configured header's section
+    private fun parseTodos(fileContent: String): List<TodoItem>{
+        val (start, end) = findSection(fileContent) ?: return emptyList()
+        val seen = mutableMapOf<String, Int>()
+        return todoRegex
+            .findAll(fileContent.substring(start, end))
+            .mapIndexed { index, todo ->
+                val occurrence = seen.getOrDefault(todo.groupValues[3], 0)
+                seen[todo.groupValues[3]] = occurrence + 1
+                toTodoItem(todo, index, occurrence)
+            }.toList()
     }
 
-    // Create list of todos from the content in the file
-    private fun parseTodos(fileContent: String): List<TodoItem>{
-        val filteredFileContent = filterFileContentForHeader(fileContent)
-        return todoRegex
-            .findAll(filteredFileContent)
-            .mapIndexed  {
-                    index, todo ->  TodoItem(
-                        id = index,
-                        name = todo.groupValues[3],
-                        state = todo.groupValues[2],
-                        isChecked = todo.groupValues[2] == "x" || todo.groupValues[2] == "X",
-                        offSet = todo.groupValues[1],
-                        count = todo.groupValues[2].toIntOrNull() ?: 0,
-                        repeats = todo.groupValues[4].toIntOrNull(),
-                    )
-            }.toList()
+    // Toggle one task, found by its text and occurrence within the section, rewriting only its line.
+    // Returns the new content, or null if that task is no longer in the section.
+    fun toggleTodo(fileContent: String, name: String, occurrence: Int): String? {
+        val (start, end) = findSection(fileContent) ?: return null
+        val match = todoRegex.findAll(fileContent.substring(start, end))
+            .filter { it.groupValues[3] == name }
+            .elementAtOrNull(occurrence) ?: return null
+        val line = toTodoItem(match, 0, occurrence).toggledLine(config)
+        return fileContent.replaceRange(match.range.first + start, match.range.last + start + 1, line)
+    }
+
+    // Reads the note fresh, so a tap never acts on an out-of-date list
+    fun toggleTodoInFile(name: String, occurrence: Int) {
+        val content = FsHelper.loadTextData(config)
+        val updated = toggleTodo(content, name, occurrence)
+        if (updated == null) {
+            WidgetLogger.warn("Toggle: task \"$name\" #$occurrence no longer in the note")
+            return
+        }
+        FsHelper.overwriteFile(config.getFullPath(), updated)
     }
 
     // Insert a new open todo above the first todo in the section, or at the start of an empty section.
