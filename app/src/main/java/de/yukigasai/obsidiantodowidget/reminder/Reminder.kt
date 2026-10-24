@@ -6,6 +6,7 @@ import android.appwidget.AppWidgetManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import com.google.gson.Gson
 import de.yukigasai.obsidiantodowidget.TodoWidgetReceiver
 import de.yukigasai.obsidiantodowidget.todo.TodoItem
@@ -32,12 +33,14 @@ data class Reminder (val todo: TodoItem, val title: String, val date: Long, val 
         // Get the alarm manager from the system
         val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
 
-        // Set alarm for task: will not set a new one if one with same todoId is already set
-        alarmManager.setExactAndAllowWhileIdle(
-            AlarmManager.RTC_WAKEUP,
-            date,
-            pendingIntent
-        )
+        // Set alarm for task: will not set a new one if one with same todoId is already set.
+        // Without exact-alarm access (it can be revoked in settings) fall back to an inexact alarm,
+        // which may fire a few minutes late, rather than throwing and breaking the widget refresh
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || alarmManager.canScheduleExactAlarms()) {
+            alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, date, pendingIntent)
+        } else {
+            alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, date, pendingIntent)
+        }
     }
 
 }

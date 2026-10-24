@@ -1,8 +1,8 @@
 package de.yukigasai.obsidiantodowidget.reminder
 
 import de.yukigasai.obsidiantodowidget.todo.TodoItem
-import java.time.Duration
 import java.time.LocalDateTime
+import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.DateTimeParseException
 
@@ -13,8 +13,10 @@ class ReminderFactory () {
         val nowDateTime = LocalDateTime.now()
 
         // Get The dateTime from the name
+        // "@" or "📅" (a two-char surrogate pair, so not usable in a character class), an optional
+        // space as in Obsidian's "📅 2026-10-24", then an optional date and optional time
         val getDateRegex =
-            Regex("[@\uD83D\uDCC5]\\{?((\\d{4}-\\d{2}-\\d{2})?(\\s?\\d{2}:\\d{2})?)\\}?")
+            Regex("(?:@|\uD83D\uDCC5)\\s?\\{?((\\d{4}-\\d{2}-\\d{2})?(\\s?\\d{2}:\\d{2})?)\\}?")
         // Find date match or return
         val match: MatchResult = getDateRegex.find(todo.name) ?: return null
 
@@ -37,18 +39,19 @@ class ReminderFactory () {
             return null
         }
 
-        val duration = Duration.between(nowDateTime, reminderDateTime)
+        // Convert in the device's time zone, so a daylight saving change before the reminder
+        // doesn't shift it by an hour
+        val reminderMillis = reminderDateTime.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
         // Event already happened
-        if (duration.isNegative || duration.isZero) return null
+        if (reminderMillis <= System.currentTimeMillis()) return null
 
-        val durationMillis = duration.toMillis()
         val todoTileWithoutDate = todo.name.replace(match.groupValues[0], "")
 
         return Reminder(
             todo = todo,
             title = todoTileWithoutDate,
-            // Millis until Reminder
-            date = System.currentTimeMillis() + durationMillis,
+            // Epoch millis when the reminder fires
+            date = reminderMillis,
             dateText = match.groupValues[0],
             appWidgetId = appWidgetId
         )
