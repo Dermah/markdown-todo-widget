@@ -2,4 +2,6 @@
 <resources>
     <color name="white">#FFFFFFFF</color>
     <color name="light_kinda_blue">#BDC2FF</color>
+    <!-- Widget surface: Material 3 surface container baseline, replaced by wallpaper colours on Android 12+ -->
+    <color name="widget_background">#FFF3EDF7</color>
 </resources>

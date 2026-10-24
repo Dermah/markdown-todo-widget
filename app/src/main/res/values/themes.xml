@@ -10,6 +10,12 @@
         <item name="android:windowMinWidthMinor">90%</item>
     </style>
 
+    <!-- Glance opens screens from list items through ActionTrampolineActivity, which has no theme
+         of its own and so flashed the app's opaque theme; keep it invisible and unanimated -->
+    <style name="Theme.ObsidianTodoWidget.Trampoline" parent="android:Theme.Translucent.NoTitleBar">
+        <item name="android:windowAnimationStyle">@null</item>
+    </style>
+
     <style name="Theme.ObsidianTodoWidget.AppWidgetContainerParent" parent="@android:style/Theme.DeviceDefault">
         <!-- Radius of the outer bound of widgets to make the rounded corners -->
         <item name="appWidgetRadius">16dp</item>
