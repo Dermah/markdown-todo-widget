@@ -54,11 +54,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.Icon
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.InputChip
 import androidx.compose.material3.TimePicker
-import androidx.compose.material3.TimePickerDialog
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.ui.platform.LocalContext
@@ -237,12 +237,13 @@ private fun AddTodoPanel(onDismiss: () -> Unit, onAdd: (String) -> String?) {
     } }
 }
 
-// Date picker, then time picker; reports the chosen local date and time
+// One dialog with two steps, the date and then the time, so both share the same size and buttons.
+// Reports the chosen local date and time.
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ReminderPicker(initial: LocalDateTime?, onPicked: (LocalDateTime) -> Unit, onDismiss: () -> Unit) {
-    val start = initial ?: LocalDateTime.now().plusHours(1).withMinute(0)
-    var date by remember { mutableStateOf<LocalDate?>(null) }
+    val start = initial ?: defaultReminderTime(LocalDateTime.now())
+    var pickedDate by remember { mutableStateOf<LocalDate?>(null) }
     // The date picker works in UTC midnight millis
     val dateState = rememberDatePickerState(
         initialSelectedDateMillis = start.toLocalDate().atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
@@ -252,30 +253,60 @@ private fun ReminderPicker(initial: LocalDateTime?, onPicked: (LocalDateTime) ->
         initialMinute = start.minute,
         is24Hour = DateFormat.is24HourFormat(LocalContext.current)
     )
+    val stepTitle: @Composable (String) -> Unit = { title ->
+        Text(title, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(start = 24.dp, end = 12.dp, top = 16.dp))
+    }
 
-    val pickedDate = date
-    if (pickedDate == null) {
-        DatePickerDialog(
-            onDismissRequest = onDismiss,
-            confirmButton = {
-                TextButton(onClick = {
-                    dateState.selectedDateMillis?.let {
-                        date = Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate()
-                    }
-                }) { Text("Next") }
-            },
-            dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
-        ) { DatePicker(state = dateState) }
-    } else {
-        TimePickerDialog(
-            onDismissRequest = onDismiss,
-            title = { Text("Reminder time") },
-            confirmButton = {
-                TextButton(onClick = { onPicked(LocalDateTime.of(pickedDate, LocalTime.of(timeState.hour, timeState.minute))) }) {
+    val date = pickedDate
+    DatePickerDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = {
+            if (date == null) {
+                TextButton(
+                    onClick = {
+                        dateState.selectedDateMillis?.let {
+                            pickedDate = Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate()
+                        }
+                    },
+                    enabled = dateState.selectedDateMillis != null
+                ) { Text("Next") }
+            } else {
+                TextButton(onClick = { onPicked(LocalDateTime.of(date, LocalTime.of(timeState.hour, timeState.minute))) }) {
                     Text("Set")
                 }
-            },
-            dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
-        ) { TimePicker(state = timeState) }
+            }
+        },
+        dismissButton = {
+            if (date == null) TextButton(onClick = onDismiss) { Text("Cancel") }
+            else TextButton(onClick = { pickedDate = null }) { Text("Back") }
+        }
+    ) {
+        if (date == null) {
+            DatePicker(state = dateState, title = { stepTitle("Reminder date") })
+        } else {
+            // Laid out like the date step: small title, the chosen day as the headline, then the clock
+            Column(modifier = Modifier.fillMaxWidth()) {
+                stepTitle("Reminder time")
+                Text(
+                    ReminderTime("", date.atStartOfDay(), hasTime = false).friendly(),
+                    style = MaterialTheme.typography.headlineLarge,
+                    modifier = Modifier.padding(start = 24.dp, end = 12.dp, top = 36.dp, bottom = 12.dp)
+                )
+                HorizontalDivider()
+                TimePicker(
+                    state = timeState,
+                    modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 16.dp)
+                )
+            }
+        }
     }
+}
+
+// The next whole hour, or 09:00 the next morning when that would be late at night
+private fun defaultReminderTime(now: LocalDateTime): LocalDateTime {
+    val nextHour = now.plusHours(1).withMinute(0).withSecond(0).withNano(0)
+    return if (nextHour.hour >= 22 || nextHour.hour < 7) {
+        val day = if (now.hour >= 7) now.toLocalDate().plusDays(1) else now.toLocalDate()
+        day.atTime(9, 0)
+    } else nextHour
 }
