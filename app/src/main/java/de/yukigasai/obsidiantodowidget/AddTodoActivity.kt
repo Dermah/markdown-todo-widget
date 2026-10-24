@@ -87,7 +87,7 @@ class AddTodoActivity : ComponentActivity() {
 
 // A Material 3 modal bottom sheet in its own window; the activity's own window stays empty,
 // so the launcher's open animation has nothing to show but the sheet sliding up.
-// Adding keeps the sheet open: the filled field slides up and away and a fresh one slides in,
+// Adding keeps the sheet open: the filled field slides down and away and a fresh one slides in,
 // so several tasks can be added in a row. Tapping outside, back or dragging down closes it.
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -119,8 +119,9 @@ private fun AddTodoSheet(onDismiss: () -> Unit, onAdd: (String) -> String?) {
             AnimatedContent(
                 targetState = entry,
                 transitionSpec = {
-                    (slideInVertically { height -> height } + fadeIn()) togetherWith
-                        (slideOutVertically { height -> -height } + fadeOut())
+                    // Slides down: the added task drops away and a fresh field comes in from above
+                    (slideInVertically { height -> -height } + fadeIn()) togetherWith
+                        (slideOutVertically { height -> height } + fadeOut())
                 },
                 modifier = Modifier.weight(1f),
                 label = "task field"
