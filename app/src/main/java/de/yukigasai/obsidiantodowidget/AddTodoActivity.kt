@@ -2,6 +2,8 @@ package de.yukigasai.obsidiantodowidget
 
 import android.appwidget.AppWidgetManager
 import android.os.Bundle
+import android.view.Gravity
+import android.view.WindowManager
 import android.os.Environment
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -12,10 +14,10 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
@@ -23,6 +25,8 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -36,7 +40,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
@@ -68,7 +71,7 @@ import java.time.LocalTime
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 
-// Bottom sheet opened from the widget's plus button; adds a todo to the top of the widget's list
+// Panel opened from the widget's plus button; adds a todo to the top of the widget's list
 class AddTodoActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -83,11 +86,18 @@ class AddTodoActivity : ComponentActivity() {
         }
         val config = WidgetConfig.loadFromPrefs(this, appWidgetId)
 
+        // A full-width panel along the bottom; adjustResize (manifest) keeps it on top of the keyboard,
+        // so it rises together with the keyboard instead of sliding in on its own first
+
         setContent {
             ObsidianTodoWidgetTheme {
-                AddTodoSheet(onDismiss = ::finish, onAdd = { addTodo(config, it) })
+                AddTodoPanel(onDismiss = ::finish, onAdd = { addTodo(config, it) })
             }
         }
+        // Set after setContent, which would otherwise reapply the dialog theme's size and margins
+        window.setGravity(Gravity.BOTTOM)
+        window.setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.WRAP_CONTENT)
+        window.decorView.setPadding(0, 0, 0, 0)
     }
 
     // Returns an error message, or null when the todo was saved
@@ -109,20 +119,17 @@ class AddTodoActivity : ComponentActivity() {
     }
 }
 
-// A Material 3 modal bottom sheet in its own window; the activity's own window stays empty,
-// so the launcher's open animation has nothing to show but the sheet sliding up.
-// Adding keeps the sheet open: the filled field slides down and away and a fresh one slides in,
-// so several tasks can be added in a row. Tapping outside, back or dragging down closes it.
+// Adding keeps the panel open: the filled field slides down and away and a fresh one slides in,
+// so several tasks can be added in a row. Tapping outside or back closes it.
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun AddTodoSheet(onDismiss: () -> Unit, onAdd: (String) -> String?) {
+private fun AddTodoPanel(onDismiss: () -> Unit, onAdd: (String) -> String?) {
     var text by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
     // Bumped after each add; each value gets its own text field in AnimatedContent
     var entry by remember { mutableIntStateOf(0) }
     var lastAdded by remember { mutableStateOf("") }
     val focusRequester = remember { FocusRequester() }
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     // Optional reminder for the next task, picked with the clock button
     var reminder by remember { mutableStateOf<LocalDateTime?>(null) }
     var pickingReminder by remember { mutableStateOf(false) }
@@ -149,13 +156,13 @@ private fun AddTodoSheet(onDismiss: () -> Unit, onAdd: (String) -> String?) {
         )
     }
 
-    // The screen is dimmed by the activity window's system dim (see the theme) rather than the
-    // sheet's scrim, which belongs to the sheet's window and slid in with it
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        scrimColor = Color.Transparent
-    ) {
+    // The panel is the activity's own window; the theme dims the screen behind it, and tapping
+    // outside or back closes it
+    Surface(
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        modifier = Modifier.fillMaxWidth()
+    ) { Column(modifier = Modifier.padding(top = 24.dp)) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(start = 24.dp, end = 16.dp, bottom = 24.dp),
             verticalAlignment = Alignment.Top
@@ -222,7 +229,7 @@ private fun AddTodoSheet(onDismiss: () -> Unit, onAdd: (String) -> String?) {
                 modifier = Modifier.padding(start = 24.dp, bottom = 16.dp)
             )
         }
-    }
+    } }
 }
 
 // Date picker, then time picker; reports the chosen local date and time

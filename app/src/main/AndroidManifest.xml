@@ -55,7 +55,7 @@
             android:excludeFromRecents="true"
             android:taskAffinity=""
             android:theme="@style/Theme.ObsidianTodoWidget.AddTodo"
-            android:windowSoftInputMode="stateAlwaysVisible" />
+            android:windowSoftInputMode="stateAlwaysVisible|adjustResize" />
         <activity
             android:name=".MainActivity"
             android:exported="true"

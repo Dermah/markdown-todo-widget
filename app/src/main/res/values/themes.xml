@@ -3,7 +3,7 @@
 
     <style name="Theme.ObsidianTodoWidget" parent="android:Theme.Material.Light.NoActionBar" />
 
-    <!-- Empty floating window hosting the add-task bottom sheet; its system dim darkens the screen -->
+    <!-- Floating window for the add-task panel, pinned to the bottom in code; its system dim darkens the screen -->
     <style name="Theme.ObsidianTodoWidget.AddTodo" parent="android:Theme.Material.Dialog.NoActionBar">
         <item name="android:windowBackground">@android:color/transparent</item>
         <item name="android:backgroundDimEnabled">true</item>
