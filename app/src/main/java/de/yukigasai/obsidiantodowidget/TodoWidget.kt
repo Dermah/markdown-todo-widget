@@ -365,17 +365,17 @@ suspend fun refreshTodos(context: Context, glanceId: GlanceId) {
     TodoWidget().update(context, glanceId)
 }
 
+suspend fun updateAllWidgets(context: Context) {
+    val manager = GlanceAppWidgetManager(context)
+    val widget = TodoWidget()
+    val glanceIds = manager.getGlanceIds(widget.javaClass)
+    glanceIds.forEach { glanceId ->
+        refreshTodos(context, glanceId)
+    }
+}
+
 class TodoWidgetReceiver : GlanceAppWidgetReceiver() {
     override val glanceAppWidget: GlanceAppWidget = TodoWidget()
-
-    private suspend fun updateAllWidgets (context: Context) {
-        val manager = GlanceAppWidgetManager(context)
-        val widget = TodoWidget()
-        val glanceIds = manager.getGlanceIds(widget.javaClass)
-        glanceIds.forEach { glanceId ->
-            refreshTodos(context, glanceId)
-        }
-    }
 
     override fun onDeleted(context: Context, appWidgetIds: IntArray) {
         super.onDeleted(context, appWidgetIds)
