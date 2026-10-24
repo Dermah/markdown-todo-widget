@@ -12,10 +12,8 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.foundation.text.KeyboardActions
@@ -24,6 +22,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -44,6 +43,27 @@ import de.yukigasai.obsidiantodowidget.ui.theme.ObsidianTodoWidgetTheme
 import de.yukigasai.obsidiantodowidget.util.FsHelper
 import kotlinx.coroutines.runBlocking
 import java.io.File
+import android.text.format.DateFormat
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.InputChip
+import androidx.compose.material3.TimePicker
+import androidx.compose.material3.TimePickerDialog
+import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.material3.rememberTimePickerState
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import de.yukigasai.obsidiantodowidget.reminder.ReminderTime
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.LocalTime
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
 
 // Bottom sheet opened from the widget's plus button; adds a todo to the top of the widget's list
 class AddTodoActivity : ComponentActivity() {
@@ -100,16 +120,30 @@ private fun AddTodoSheet(onDismiss: () -> Unit, onAdd: (String) -> String?) {
     var lastAdded by remember { mutableStateOf("") }
     val focusRequester = remember { FocusRequester() }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    // Optional reminder for the next task, picked with the clock button
+    var reminder by remember { mutableStateOf<LocalDateTime?>(null) }
+    var pickingReminder by remember { mutableStateOf(false) }
 
     val submit = {
         if (text.isNotBlank()) {
-            error = onAdd(text.trim())
+            // Written in Obsidian's format, which the reminder code schedules and the widget shows
+            val reminderText = reminder?.let { " 📅 ${it.format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"))}" } ?: ""
+            error = onAdd(text.trim() + reminderText)
             if (error == null) {
                 lastAdded = text
                 text = ""
+                reminder = null
                 entry++
             }
         }
+    }
+
+    if (pickingReminder) {
+        ReminderPicker(
+            initial = reminder,
+            onPicked = { reminder = it; pickingReminder = false; focusRequester.requestFocus() },
+            onDismiss = { pickingReminder = false; focusRequester.requestFocus() }
+        )
     }
 
     // The screen is dimmed by the activity window's system dim (see the theme) rather than the
@@ -153,12 +187,72 @@ private fun AddTodoSheet(onDismiss: () -> Unit, onAdd: (String) -> String?) {
                 )
                 if (current) LaunchedEffect(key) { focusRequester.requestFocus() }
             }
-            Spacer(Modifier.width(8.dp))
+            IconButton(onClick = { pickingReminder = true }, modifier = Modifier.padding(top = 4.dp)) {
+                Icon(painterResource(R.drawable.schedule), contentDescription = "Set reminder")
+            }
             Button(
                 onClick = submit,
                 enabled = text.isNotBlank(),
                 modifier = Modifier.padding(top = 4.dp)
             ) { Text("Add") }
         }
+        reminder?.let { picked ->
+            InputChip(
+                selected = true,
+                onClick = { pickingReminder = true },
+                label = { Text(ReminderTime("", picked, hasTime = true).friendly()) },
+                leadingIcon = { Icon(painterResource(R.drawable.schedule), null, Modifier.size(18.dp)) },
+                trailingIcon = {
+                    Icon(
+                        painterResource(R.drawable.close), contentDescription = "Remove reminder",
+                        modifier = Modifier.size(18.dp).clickable { reminder = null }
+                    )
+                },
+                modifier = Modifier.padding(start = 24.dp, bottom = 16.dp)
+            )
+        }
+    }
+}
+
+// Date picker, then time picker; reports the chosen local date and time
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ReminderPicker(initial: LocalDateTime?, onPicked: (LocalDateTime) -> Unit, onDismiss: () -> Unit) {
+    val start = initial ?: LocalDateTime.now().plusHours(1).withMinute(0)
+    var date by remember { mutableStateOf<LocalDate?>(null) }
+    // The date picker works in UTC midnight millis
+    val dateState = rememberDatePickerState(
+        initialSelectedDateMillis = start.toLocalDate().atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+    )
+    val timeState = rememberTimePickerState(
+        initialHour = start.hour,
+        initialMinute = start.minute,
+        is24Hour = DateFormat.is24HourFormat(LocalContext.current)
+    )
+
+    val pickedDate = date
+    if (pickedDate == null) {
+        DatePickerDialog(
+            onDismissRequest = onDismiss,
+            confirmButton = {
+                TextButton(onClick = {
+                    dateState.selectedDateMillis?.let {
+                        date = Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate()
+                    }
+                }) { Text("Next") }
+            },
+            dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+        ) { DatePicker(state = dateState) }
+    } else {
+        TimePickerDialog(
+            onDismissRequest = onDismiss,
+            title = { Text("Reminder time") },
+            confirmButton = {
+                TextButton(onClick = { onPicked(LocalDateTime.of(pickedDate, LocalTime.of(timeState.hour, timeState.minute))) }) {
+                    Text("Set")
+                }
+            },
+            dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+        ) { TimePicker(state = timeState) }
     }
 }
