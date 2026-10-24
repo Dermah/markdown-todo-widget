@@ -1,12 +1,10 @@
 package de.yukigasai.obsidiantodowidget
 
 import android.appwidget.AppWidgetManager
-import android.os.Build
 import android.os.Bundle
 import android.os.Environment
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -16,16 +14,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -36,11 +31,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import de.yukigasai.obsidiantodowidget.todo.TodoFactory
+import de.yukigasai.obsidiantodowidget.ui.theme.ObsidianTodoWidgetTheme
 import de.yukigasai.obsidiantodowidget.util.FsHelper
 import kotlinx.coroutines.runBlocking
 import java.io.File
@@ -61,15 +56,7 @@ class AddTodoActivity : ComponentActivity() {
         val config = WidgetConfig.loadFromPrefs(this, appWidgetId)
 
         setContent {
-            val context = LocalContext.current
-            val dark = isSystemInDarkTheme()
-            val colorScheme = when {
-                Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
-                    if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-                dark -> darkColorScheme()
-                else -> lightColorScheme()
-            }
-            MaterialTheme(colorScheme = colorScheme) {
+            ObsidianTodoWidgetTheme {
                 AddTodoDialog(onDismiss = ::finish, onAdd = { addTodo(config, it) })
             }
         }
@@ -129,7 +116,7 @@ private fun AddTodoDialog(onDismiss: () -> Unit, onAdd: (String) -> String?) {
             Spacer(Modifier.height(16.dp))
             Row(modifier = Modifier.align(Alignment.End)) {
                 TextButton(onClick = onDismiss) { Text("Cancel") }
-                TextButton(onClick = submit, enabled = text.isNotBlank()) { Text("Add") }
+                Button(onClick = submit, enabled = text.isNotBlank()) { Text("Add") }
             }
         }
     }
