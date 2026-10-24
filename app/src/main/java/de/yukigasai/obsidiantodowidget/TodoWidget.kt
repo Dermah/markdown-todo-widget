@@ -220,7 +220,6 @@ private fun CheckBoxItem(item: TodoItem, config: WidgetConfig) {
     // Tapping the text of a task with a link opens the link, otherwise it toggles the task
     val linkUri = item.getLinkUri(config.vaultName)
     val linkStyle = TextStyle(
-        fontSize = 15.sp,
         color = GlanceTheme.colors.primary,
         textDecoration = TextDecoration.Underline,
     )
@@ -273,7 +272,7 @@ private fun CheckBoxItem(item: TodoItem, config: WidgetConfig) {
             )
             Text(
                 text = item.getTodoText(),
-                style = linkUri?.let { linkStyle } ?: TextStyle(
+                style = linkUri?.let { linkStyle.copy(fontSize = 15.sp) } ?: TextStyle(
                     fontSize = 15.sp,
                     color = GlanceTheme.colors.onSurface,
                 ),
