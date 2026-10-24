@@ -8,8 +8,8 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.core.app.NotificationCompat
-import androidx.core.app.NotificationManagerCompat
 import com.google.gson.Gson
+import java.util.Objects
 import android.appwidget.AppWidgetManager
 import de.yukigasai.obsidiantodowidget.util.ActionsConstants
 import de.yukigasai.obsidiantodowidget.util.ChannelConstants
@@ -44,7 +44,9 @@ object ReminderStartReceiver : SimpleReceiver {
         checkIntent.putExtra(ExtrasConstants.NOTIFICATION_TODO, gson.toJson(todo))
         checkIntent.putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
 
-        val checkPendingIntent = PendingIntent.getBroadcast(context, 0, checkIntent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        // One request code per notification, so each notification's Done acts on its own task
+        val notificationId = Objects.hash(appWidgetId, todo.name, todo.occurrence)
+        val checkPendingIntent = PendingIntent.getBroadcast(context, notificationId, checkIntent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
 
         // CREATE CALLBACK FOR OPEN OPTION
         val openIntent = Intent(Intent.ACTION_VIEW, Uri.parse(config.getFullObsidianURL())).apply {
@@ -57,8 +59,7 @@ object ReminderStartReceiver : SimpleReceiver {
             // Add the intent, which inflates the back stack
             addNextIntentWithParentStack(openIntent)
             // Get the PendingIntent containing the entire back stack
-            NotificationManagerCompat.from(context).cancel(null, todo.name.hashCode())
-            getPendingIntent(0,
+            getPendingIntent(notificationId,
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         }
 
@@ -83,6 +84,6 @@ object ReminderStartReceiver : SimpleReceiver {
         // Register the channel with the notification manager
         notificationManager.createNotificationChannel(notificationChannel)
         // Send the notification with a unique id
-        notificationManager.notify(todo.name.hashCode(), builder.build())
+        notificationManager.notify(notificationId, builder.build())
     }
 }

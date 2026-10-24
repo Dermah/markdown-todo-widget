@@ -417,7 +417,7 @@ suspend fun refreshTodos(context: Context, glanceId: GlanceId) {
     TodoRepo.updateTodos(config, appWidgetId)
 
     // Update the reminder from the todos
-    ReminderRepo.getInstance().update(context, TodoRepo.getTodos(appWidgetId).value, appWidgetId)
+    ReminderRepo.update(context, TodoRepo.getTodos(appWidgetId).value, appWidgetId)
 
     updateAppWidgetState(context, glanceId) { state ->
         for(todo in TodoRepo.getTodos(appWidgetId).value) {
@@ -444,6 +444,7 @@ class TodoWidgetReceiver : GlanceAppWidgetReceiver() {
 
     override fun onDeleted(context: Context, appWidgetIds: IntArray) {
         super.onDeleted(context, appWidgetIds)
+        appWidgetIds.forEach { ReminderRepo.clear(context, it) }
         TodoWidget().removeOnScreenReceiver(context)
         Counter(context, true).reset()
         Counter(context, false).reset()
@@ -460,7 +461,8 @@ class TodoWidgetReceiver : GlanceAppWidgetReceiver() {
                     updateAllWidgets(context)
                 }
             }
-            ActionsConstants.UPDATE_WIDGET -> {
+            // Alarms don't survive a reboot; refreshing re-schedules the reminders
+            ActionsConstants.UPDATE_WIDGET, Intent.ACTION_BOOT_COMPLETED -> {
                 runBlocking {
                     updateAllWidgets(context)
                 }
