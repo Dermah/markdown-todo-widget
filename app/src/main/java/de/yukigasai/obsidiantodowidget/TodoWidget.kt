@@ -67,6 +67,7 @@ import androidx.glance.text.TextStyle
 import de.yukigasai.obsidiantodowidget.reminder.ReminderEndReceiver
 import de.yukigasai.obsidiantodowidget.reminder.ReminderRepo
 import de.yukigasai.obsidiantodowidget.reminder.ReminderStartReceiver
+import de.yukigasai.obsidiantodowidget.todo.TodoFactory
 import de.yukigasai.obsidiantodowidget.todo.TodoItem
 import de.yukigasai.obsidiantodowidget.todo.TodoRepo
 import de.yukigasai.obsidiantodowidget.util.ActionsConstants
@@ -268,7 +269,9 @@ private fun CheckBoxItem(item: TodoItem, config: WidgetConfig) {
     )
     val toggleAction = actionRunCallback<CheckboxClickAction>(
         actionParametersOf(
-            toggledItemKey to item.id.toString()
+            toggledItemKey to item.id.toString(),
+            todoNameKey to item.name,
+            todoOccurrenceKey to item.occurrence,
         ),
     )
     val rowAction = linkUri?.let { openLinkAction(it) } ?: toggleAction
@@ -307,11 +310,7 @@ private fun CheckBoxItem(item: TodoItem, config: WidgetConfig) {
                     color = GlanceTheme.colors.onSurface,
                 ),
                 modifier = GlanceModifier.leftPad(config, item).then(
-                GlanceModifier.clickable(actionRunCallback<CheckboxClickAction>(
-                    actionParametersOf(
-                        toggledItemKey to item.id.toString()
-                    ),
-                ))).then(GlanceModifier.width(30.dp))
+                GlanceModifier.clickable(toggleAction)).then(GlanceModifier.width(30.dp))
             )
             Text(
                 text = item.getTodoText(),
@@ -334,6 +333,9 @@ private fun openLinkAction(uri: String): Action {
 }
 
 private val toggledItemKey = ActionParameters.Key<String>(KeysConstants.TOGGLE_ITEM_KEY)
+// Identify the tapped task by its text and occurrence, not its list position, which can be stale
+private val todoNameKey = ActionParameters.Key<String>("todoName")
+private val todoOccurrenceKey = ActionParameters.Key<Int>("todoOccurrence")
 
 class OpenObsidianAction : ActionCallback {
     override suspend fun onAction(
@@ -368,8 +370,10 @@ class CheckboxClickAction : ActionCallback {
             }
         }
 
-        val toggledItem = TodoRepo.getTodos(appWidgetId).value[toggledItemKey.toInt()]
-        toggledItem.updateInFile(config)
+        val name = parameters[todoNameKey]
+        if (name != null) {
+            TodoFactory(config).toggleTodoInFile(name, parameters[todoOccurrenceKey] ?: 0)
+        }
         refreshTodos(context, glanceId)
     }
 }
