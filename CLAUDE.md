@@ -7,19 +7,23 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 Android home screen widget (Kotlin, Gradle) that reads Obsidian markdown files from device storage and renders interactive todo lists via Jetpack Glance (AppWidget DSL built on Compose).
 
 - Namespace: `de.yukigasai.obsidiantodowidget`
-- Min SDK 26, Compile SDK 34
+- Min SDK 26, compile and target SDK 37
+- Toolchain: AGP 9.4 with built-in Kotlin (Compose compiler plugin 2.4.21), Gradle 9.6, JDK 17, Compose BOM 2026.09, Glance 1.2
 - Version: 0.0.12
 
 ## Commands
 
 ```bash
+# Needs JDK 17 (e.g. JAVA_HOME=/path/to/jdk17 ./gradlew build)
 ./gradlew build          # compile and run checks
 ./gradlew assemble       # build APK
 ./gradlew test           # unit tests (minimal stubs only)
 ./gradlew connectedCheck # instrumented tests (requires device/emulator)
 ```
 
-CI builds and signs a release APK on tag push via `.github/workflows/main.yml`.
+CI builds and signs a release APK on tag push via `.github/workflows/main.yml`. Tags containing `+` (e.g. `v0.0.12+abc1234`) are published as pre-releases.
+
+Debug builds use the application ID suffix `.debug` and the label "ObsidianTodoWidget Debug", so they install next to the release build (which is signed with a different key).
 
 ## Architecture
 
@@ -31,21 +35,24 @@ CI builds and signs a release APK on tag push via `.github/workflows/main.yml`.
    `^([^\S\r\n]*)- \[(.)] ([^#\n]*#?(\d)?.*)$`
 4. Results flow through `TodoRepo` (singleton `StateFlow<List<TodoItem>>`).
 5. `TodoWidget` (extends `GlanceAppWidget`) renders the list as a `LazyColumn` of `CheckBoxItem` composables.
-6. User interactions (checkbox toggle, refresh) invoke Glance `Action` callbacks that write changes back to the markdown file via `FsHelper.overwriteFile()` then call `TodoRepo.updateTodos()`.
+6. User interactions (checkbox toggle) invoke Glance `Action` callbacks that write changes back to the markdown file via `FsHelper.overwriteFile()` then call `TodoRepo.updateTodos()`.
+7. The header's plus button opens `AddTodoActivity`, which inserts a task with `TodoFactory.addTodo()` and refreshes the widgets directly.
+8. `NoteChangeWatcher` schedules a JobScheduler content-trigger job on MediaStore files, so edits from Obsidian or a sync refresh the widgets even when the app is not running. Android may defer the job in battery saver.
 
 ### Key files
 
 | File | Role |
 |------|------|
-| `TodoWidget.kt` | Widget UI, Glance receiver, action callbacks |
-| `TodoWidgetReceiver.kt` | `GlanceAppWidgetReceiver` entry point |
+| `TodoWidget.kt` | Widget UI, `TodoWidgetReceiver` (Glance receiver), action callbacks |
 | `TodoWidgetConfigurationActivity.kt` | Per-instance config UI |
+| `AddTodoActivity.kt` | Add-task pop-up opened from the widget's plus button |
 | `WidgetConfig.kt` | Config data class; date-pattern substitution in filenames |
 | `todo/TodoFactory.kt` | Markdown parser; header filtering logic |
 | `todo/TodoRepo.kt` | Singleton state holder |
 | `todo/TodoItem.kt` | Data class; state→emoji mapping; file update logic |
 | `reminder/` | AlarmManager wrapper + BroadcastReceivers for task reminders |
 | `util/FsHelper.kt` | External storage read/write |
+| `util/NoteChangeWatcher.kt` | Content-trigger job that refreshes widgets when a note changes |
 
 ### Glance vs standard Compose
 
