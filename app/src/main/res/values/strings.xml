@@ -14,6 +14,8 @@
     <string name="config_select_button">Select</string>
     <string name="config_browse_button">Browse</string>
     <string name="config_create_button">Add Todo List</string>
+    <string name="config_task_limit_hint">Tasks shown before \"See more\"</string>
+    <string name="config_task_limit_help">0 shows all tasks</string>
 
 <!--    Notification Text-->
     <string name="channel_name">Obsidian Todo Widget Channel</string>
