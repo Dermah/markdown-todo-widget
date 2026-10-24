@@ -2,8 +2,14 @@ package de.yukigasai.obsidiantodowidget
 
 import android.app.Activity
 import android.appwidget.AppWidgetManager
+import android.content.ContentUris
+import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
+import android.os.Environment
+import android.provider.DocumentsContract
+import android.provider.MediaStore
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -38,6 +44,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
@@ -45,6 +52,7 @@ import androidx.compose.ui.unit.dp
 import de.yukigasai.obsidiantodowidget.ui.theme.ObsidianTodoWidgetTheme
 import de.yukigasai.obsidiantodowidget.util.ActionsConstants
 import de.yukigasai.obsidiantodowidget.util.WidgetLogger
+import java.io.File
 
 class TodoWidgetConfigurationActivity : ComponentActivity() {
     private var appWidgetId = AppWidgetManager.INVALID_APPWIDGET_ID
@@ -98,6 +106,44 @@ class TodoWidgetConfigurationActivity : ComponentActivity() {
     }
 }
 
+// Path of a picked document or folder relative to shared storage, e.g. "Documents/Vault/Note.md".
+// The pickers return different kinds of document IDs: "primary:<path>" when browsing storage,
+// "raw:<absolute path>" from Downloads, and "<type>:<MediaStore id>" from Recent.
+private fun Context.storagePath(uri: Uri, isFolder: Boolean): String? {
+    val docId = try {
+        if (isFolder) DocumentsContract.getTreeDocumentId(uri) else DocumentsContract.getDocumentId(uri)
+    } catch (e: IllegalArgumentException) {
+        WidgetLogger.warn("Not a document URI: $uri")
+        return null
+    }
+    val root = "${Environment.getExternalStorageDirectory().absolutePath}/"
+    return when {
+        docId.startsWith("raw:") -> docId.removePrefix("raw:").removePrefix(root)
+        uri.authority == "com.android.providers.media.documents" -> {
+            val id = docId.substringAfter(':').toLongOrNull() ?: return null
+            val fileUri = ContentUris.withAppendedId(MediaStore.Files.getContentUri("external"), id)
+            contentResolver.query(fileUri, arrayOf(MediaStore.Files.FileColumns.DATA), null, null, null)?.use {
+                if (it.moveToFirst()) it.getString(0)?.removePrefix(root) else null
+            }
+        }
+        else -> docId.substringAfter(':')
+    }
+}
+
+// The vault is the nearest folder at or above the picked one that contains Obsidian's .obsidian folder
+private fun findVaultName(folder: String): String? = findVaultName(folder) { path ->
+    File("${Environment.getExternalStorageDirectory().absolutePath}$path").exists()
+}
+
+internal fun findVaultName(folder: String, exists: (String) -> Boolean): String? {
+    var dir = folder.trimEnd('/')
+    while (dir.isNotEmpty()) {
+        if (exists("$dir/.obsidian")) return dir.substringAfterLast('/')
+        dir = dir.substringBeforeLast('/', missingDelimiterValue = "")
+    }
+    return null
+}
+
 @Composable
 private fun ConfigScreen(config: WidgetConfig, onSave: (WidgetConfig) -> Unit) {
     var vaultName by remember { mutableStateOf(config.vaultName) }
@@ -110,9 +156,12 @@ private fun ConfigScreen(config: WidgetConfig, onSave: (WidgetConfig) -> Unit) {
     var taskLimit by remember { mutableStateOf(config.taskLimit.toString()) }
 
     // Folder picker — sets folder path field
+    val context = LocalContext.current
     val folderLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        if (result.resultCode == Activity.RESULT_OK) {
-            folder = "/${result.data?.data?.path?.split(":")?.last()?.replace("/storage/emulated/0/", "")}/"
+        val path = result.data?.data?.let { context.storagePath(it, isFolder = true) }
+        if (result.resultCode == Activity.RESULT_OK && path != null) {
+            folder = "/$path/"
+            findVaultName(folder)?.let { vaultName = it }
         } else {
             WidgetLogger.warn("Select Folder Intent resulted in ${result.resultCode}")
         }
@@ -120,11 +169,11 @@ private fun ConfigScreen(config: WidgetConfig, onSave: (WidgetConfig) -> Unit) {
 
     // File picker — sets both folder path and file name fields
     val fileLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        if (result.resultCode == Activity.RESULT_OK) {
-            val path = result.data?.data?.path?.split(":")?.last()
-                ?: return@rememberLauncherForActivityResult
+        val path = result.data?.data?.let { context.storagePath(it, isFolder = false) }
+        if (result.resultCode == Activity.RESULT_OK && path != null) {
             folder = "/${path.substringBeforeLast("/")}/"
             fileName = path.substringAfterLast("/").removeSuffix(".md")
+            findVaultName(folder)?.let { vaultName = it }
         } else {
             WidgetLogger.warn("Select File Intent resulted in ${result.resultCode}")
         }
