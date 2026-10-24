@@ -5,22 +5,21 @@ import android.os.Bundle
 import android.os.Environment
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -40,7 +39,7 @@ import de.yukigasai.obsidiantodowidget.util.FsHelper
 import kotlinx.coroutines.runBlocking
 import java.io.File
 
-// Dialog opened from the widget's plus button; adds a todo to the top of the widget's list
+// Bottom sheet opened from the widget's plus button; adds a todo to the top of the widget's list
 class AddTodoActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -57,7 +56,7 @@ class AddTodoActivity : ComponentActivity() {
 
         setContent {
             ObsidianTodoWidgetTheme {
-                AddTodoDialog(onDismiss = ::finish, onAdd = { addTodo(config, it) })
+                AddTodoSheet(onDismiss = ::finish, onAdd = { addTodo(config, it) })
             }
         }
     }
@@ -81,28 +80,33 @@ class AddTodoActivity : ComponentActivity() {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class) // OutlinedTextField is experimental in this Material3 version
+// A Material 3 modal bottom sheet in its own window; the activity's own window stays empty,
+// so the launcher's open animation has nothing to show but the sheet sliding up
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun AddTodoDialog(onDismiss: () -> Unit, onAdd: (String) -> String?) {
+private fun AddTodoSheet(onDismiss: () -> Unit, onAdd: (String) -> String?) {
     var text by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
     val focusRequester = remember { FocusRequester() }
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val scope = rememberCoroutineScope()
 
     val submit = {
         if (text.isNotBlank()) {
             error = onAdd(text.trim())
-            if (error == null) onDismiss()
+            if (error == null) scope.launch { sheetState.hide() }.invokeOnCompletion { onDismiss() }
         }
     }
 
-    // Drawn directly in the activity's floating window, so the launcher's open animation zooms this card
-    Surface(shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surface, tonalElevation = 6.dp) {
-        Column(modifier = Modifier.padding(24.dp)) {
-            Text("New task", style = MaterialTheme.typography.headlineSmall)
-            Spacer(Modifier.height(16.dp))
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(start = 24.dp, end = 16.dp, bottom = 24.dp),
+            verticalAlignment = Alignment.Top
+        ) {
             OutlinedTextField(
                 value = text,
                 onValueChange = { text = it; error = null },
+                placeholder = { Text("New task") },
                 singleLine = true,
                 isError = error != null,
                 supportingText = error?.let { { Text(it) } },
@@ -111,15 +115,16 @@ private fun AddTodoDialog(onDismiss: () -> Unit, onAdd: (String) -> String?) {
                     imeAction = ImeAction.Done
                 ),
                 keyboardActions = KeyboardActions(onDone = { submit() }),
-                modifier = Modifier.fillMaxWidth().focusRequester(focusRequester)
+                modifier = Modifier.weight(1f).focusRequester(focusRequester)
             )
-            Spacer(Modifier.height(16.dp))
-            Row(modifier = Modifier.align(Alignment.End)) {
-                TextButton(onClick = onDismiss) { Text("Cancel") }
-                Button(onClick = submit, enabled = text.isNotBlank()) { Text("Add") }
-            }
+            Spacer(Modifier.width(8.dp))
+            Button(
+                onClick = submit,
+                enabled = text.isNotBlank(),
+                modifier = Modifier.padding(top = 4.dp)
+            ) { Text("Add") }
         }
+        // Inside the sheet's content, so it runs once the text field is attached to the sheet's window
+        LaunchedEffect(Unit) { focusRequester.requestFocus() }
     }
-
-    LaunchedEffect(Unit) { focusRequester.requestFocus() }
 }
