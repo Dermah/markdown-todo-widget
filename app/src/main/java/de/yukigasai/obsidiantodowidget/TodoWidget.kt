@@ -197,7 +197,7 @@ private fun Footer(hiddenCount: Int) {
             modifier = GlanceModifier
                 .defaultWeight()
                 .clickable(actionRunCallback<OpenObsidianAction>())
-                .padding(start = 16.dp, top = 12.dp, end = 8.dp, bottom = 12.dp)
+                .padding(start = 12.dp, top = 12.dp, end = 8.dp, bottom = 12.dp)
         )
         Text(
             text = "Refresh",
@@ -212,7 +212,7 @@ private fun Footer(hiddenCount: Int) {
 @Composable
 private fun Header(config: WidgetConfig, appWidgetId: Int) {
     Row(
-        modifier = GlanceModifier.fillMaxWidth().padding(start = 16.dp, top = 8.dp, end = 8.dp, bottom = 4.dp),
+        modifier = GlanceModifier.fillMaxWidth().padding(start = 12.dp, top = 8.dp, end = 8.dp, bottom = 4.dp),
         verticalAlignment = Alignment.Vertical.CenterVertically
     ) {
         Text(
@@ -250,18 +250,18 @@ private fun Header(config: WidgetConfig, appWidgetId: Int) {
 @Composable
 private fun CheckBoxItem(item: TodoItem, config: WidgetConfig) {
 
-    // Top-level tasks start 10dp in, which puts the checkbox about 16dp from the widget's edge
-    // like the Google Tasks widget; each indent level adds 12dp
+    // Top-level tasks start 6dp in, which with the checkbox's own inset puts it about 12dp from the
+    // widget's edge, like the Google Calendar widget's event blocks; each indent level adds 12dp
     fun GlanceModifier.leftPad(config: WidgetConfig, item: TodoItem): GlanceModifier {
         if (!config.hideDoneTasks) {
             return this.then(GlanceModifier.padding(
-                start = (12 * (item.offSet.length - 1) + 22).dp,
+                start = (12 * (item.offSet.length - 1) + 18).dp,
                 top = 4.dp,
                 end = 8.dp,
                 bottom = 4.dp,
             ))
         }
-        return this.then(GlanceModifier.padding(start = 10.dp, top = 4.dp, end = 8.dp, bottom = 4.dp))
+        return this.then(GlanceModifier.padding(start = 6.dp, top = 4.dp, end = 8.dp, bottom = 4.dp))
     }
 
     // Tapping a task's row opens its link, otherwise it toggles the task.
