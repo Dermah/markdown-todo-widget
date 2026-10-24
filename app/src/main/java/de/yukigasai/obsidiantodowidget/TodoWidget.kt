@@ -19,6 +19,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.glance.BackgroundModifier
+import androidx.glance.ColorFilter
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
 import androidx.glance.GlanceTheme
@@ -28,6 +29,7 @@ import androidx.glance.LocalContext
 import androidx.glance.action.Action
 import androidx.glance.action.ActionParameters
 import androidx.glance.action.actionParametersOf
+import androidx.glance.action.actionStartActivity
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.CheckBox
 import androidx.glance.appwidget.CheckboxDefaults
@@ -47,12 +49,15 @@ import androidx.glance.appwidget.state.updateAppWidgetState
 import androidx.glance.background
 import androidx.glance.currentState
 import androidx.glance.layout.Alignment
+import androidx.glance.layout.Box
 import androidx.glance.layout.Column
 import androidx.glance.layout.ContentScale
 import androidx.glance.layout.Row
 import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.fillMaxWidth
+import androidx.glance.layout.height
 import androidx.glance.layout.padding
+import androidx.glance.layout.size
 import androidx.glance.layout.width
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
@@ -72,7 +77,7 @@ import de.yukigasai.obsidiantodowidget.util.OnScreenReceiver
 import kotlinx.coroutines.runBlocking
 
 private val widgetIdKey = intPreferencesKey("appWidgetId")
-private val isRefreshingKey = booleanPreferencesKey("isRefreshing")
+private val addTodoWidgetIdKey = ActionParameters.Key<Int>(AppWidgetManager.EXTRA_APPWIDGET_ID)
 
 // Extract the underlying appWidgetId integer from GlanceId via reflection.
 // GlanceId is internally AppWidgetId(val appWidgetId: Int) — stable across Glance versions.
@@ -111,7 +116,6 @@ class TodoWidget : GlanceAppWidget() {
         val appWidgetId = id.appWidgetId()
         updateAppWidgetState(context, id) { prefs ->
             prefs[widgetIdKey] = appWidgetId
-            prefs[isRefreshingKey] = false
         }
         refreshTodos(context, id)
         NoteChangeWatcher.scheduleJob(context)
@@ -133,7 +137,6 @@ class TodoWidget : GlanceAppWidget() {
     fun Content() {
         val prefs = currentState<Preferences>()
         val appWidgetId = prefs[widgetIdKey] ?: AppWidgetManager.INVALID_APPWIDGET_ID
-        val isRefreshing = prefs[isRefreshingKey] ?: false
         val todos by TodoRepo.getTodos(appWidgetId).collectAsState()
         val context = LocalContext.current
         val config = WidgetConfig.loadFromPrefs(context, appWidgetId)
@@ -165,20 +168,23 @@ class TodoWidget : GlanceAppWidget() {
                             color = GlanceTheme.colors.primary
                         )
                     )
-                    if (isRefreshing) {
-                        Text(
-                            text = "⟳",
-                            style = TextStyle(fontSize = 20.sp, color = GlanceTheme.colors.primary),
-                            modifier = modifier.padding(0.dp).width(24.dp)
-                        )
-                    } else {
+                    Box(
+                        modifier = GlanceModifier
+                            // Pill shaped like the Google Calendar widget's add button
+                            .width(56.dp)
+                            .height(36.dp)
+                            .cornerRadius(18.dp)
+                            .background(GlanceTheme.colors.primary)
+                            .clickable(actionStartActivity<AddTodoActivity>(
+                                actionParametersOf(addTodoWidgetIdKey to appWidgetId)
+                            )),
+                        contentAlignment = Alignment.Center
+                    ) {
                         Image(
-                            provider = ImageProvider(R.drawable.refresh),
-                            contentDescription = "Refresh",
-                            modifier = modifier
-                                .clickable(actionRunCallback<RefreshButtonHandler>())
-                                .padding(0.dp)
-                                .width(24.dp)
+                            provider = ImageProvider(R.drawable.add),
+                            contentDescription = "Add task",
+                            colorFilter = ColorFilter.tint(GlanceTheme.colors.onPrimary),
+                            modifier = GlanceModifier.size(24.dp)
                         )
                     }
                 }
@@ -335,24 +341,6 @@ class CheckboxClickAction : ActionCallback {
     }
 }
 
-class RefreshButtonHandler : ActionCallback {
-    override suspend fun onAction(
-        context: Context,
-        glanceId: GlanceId,
-        parameters: ActionParameters
-    ) {
-        // Show loading state immediately
-        updateAppWidgetState(context, glanceId) { state -> state[isRefreshingKey] = true }
-        TodoWidget().update(context, glanceId)
-
-        refreshTodos(context, glanceId)
-
-        // Clear loading state
-        updateAppWidgetState(context, glanceId) { state -> state[isRefreshingKey] = false }
-        TodoWidget().update(context, glanceId)
-    }
-}
-
 /**
  * Force update the todo info after user click
  */
@@ -377,17 +365,17 @@ suspend fun refreshTodos(context: Context, glanceId: GlanceId) {
     TodoWidget().update(context, glanceId)
 }
 
+suspend fun updateAllWidgets(context: Context) {
+    val manager = GlanceAppWidgetManager(context)
+    val widget = TodoWidget()
+    val glanceIds = manager.getGlanceIds(widget.javaClass)
+    glanceIds.forEach { glanceId ->
+        refreshTodos(context, glanceId)
+    }
+}
+
 class TodoWidgetReceiver : GlanceAppWidgetReceiver() {
     override val glanceAppWidget: GlanceAppWidget = TodoWidget()
-
-    private suspend fun updateAllWidgets (context: Context) {
-        val manager = GlanceAppWidgetManager(context)
-        val widget = TodoWidget()
-        val glanceIds = manager.getGlanceIds(widget.javaClass)
-        glanceIds.forEach { glanceId ->
-            refreshTodos(context, glanceId)
-        }
-    }
 
     override fun onDeleted(context: Context, appWidgetIds: IntArray) {
         super.onDeleted(context, appWidgetIds)
