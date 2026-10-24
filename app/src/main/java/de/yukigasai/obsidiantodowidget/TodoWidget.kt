@@ -67,6 +67,7 @@ import androidx.glance.text.TextDecoration
 import androidx.glance.text.TextStyle
 import de.yukigasai.obsidiantodowidget.reminder.ReminderEndReceiver
 import de.yukigasai.obsidiantodowidget.reminder.ReminderRepo
+import de.yukigasai.obsidiantodowidget.reminder.ReminderTime
 import de.yukigasai.obsidiantodowidget.reminder.ReminderStartReceiver
 import de.yukigasai.obsidiantodowidget.todo.TodoFactory
 import de.yukigasai.obsidiantodowidget.todo.TodoItem
@@ -291,11 +292,13 @@ private fun CheckBoxItem(item: TodoItem, config: WidgetConfig) {
                 colors = CheckboxDefaults.colors(),
                 onCheckedChange = toggleAction,
             )
-            Text(
-                text = item.getTodoText(),
-                style = linkUri?.let { linkStyle } ?: TextStyle(GlanceTheme.colors.onBackground),
-                modifier = GlanceModifier.padding(top = checkboxTextTopPadding)
-            )
+            Column(modifier = GlanceModifier.padding(top = checkboxTextTopPadding)) {
+                Text(
+                    text = item.getTodoText(),
+                    style = linkUri?.let { linkStyle } ?: TextStyle(GlanceTheme.colors.onBackground),
+                )
+                ReminderLine(item)
+            }
         }
     } else {
         Row (
@@ -323,6 +326,28 @@ private fun CheckBoxItem(item: TodoItem, config: WidgetConfig) {
                 modifier = GlanceModifier.padding(top = 4.dp)
             )
         }
+    }
+}
+
+// The task's reminder date under its text, with a clock icon, like the Google Tasks widget
+@Composable
+private fun ReminderLine(item: TodoItem) {
+    val reminder = ReminderTime.parse(item.name) ?: return
+    Row(
+        modifier = GlanceModifier.padding(top = 2.dp),
+        verticalAlignment = Alignment.Vertical.CenterVertically
+    ) {
+        Image(
+            provider = ImageProvider(R.drawable.schedule),
+            contentDescription = null,
+            colorFilter = ColorFilter.tint(GlanceTheme.colors.onSurfaceVariant),
+            modifier = GlanceModifier.size(14.dp)
+        )
+        Text(
+            text = reminder.friendly(),
+            style = TextStyle(fontSize = 12.sp, color = GlanceTheme.colors.onSurfaceVariant),
+            modifier = GlanceModifier.padding(start = 4.dp)
+        )
     }
 }
 
