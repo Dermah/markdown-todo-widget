@@ -1,6 +1,7 @@
 package de.yukigasai.obsidiantodowidget
 
 import android.annotation.SuppressLint
+import android.app.ActivityOptions
 import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.Intent
@@ -230,7 +231,7 @@ private fun Header(config: WidgetConfig, appWidgetId: Int) {
                 .height(32.dp)
                 .cornerRadius(16.dp)
                 .background(GlanceTheme.colors.primary)
-                .clickable(actionStartActivity<AddTodoActivity>(
+                .clickable(actionRunCallback<OpenAddTodoAction>(
                     actionParametersOf(addTodoWidgetIdKey to appWidgetId)
                 )),
             contentAlignment = Alignment.Center
@@ -375,6 +376,22 @@ class CheckboxClickAction : ActionCallback {
             TodoFactory(config).toggleTodoInFile(name, parameters[todoOccurrenceKey] ?: 0)
         }
         refreshTodos(context, glanceId)
+    }
+}
+
+// Opens the add sheet from the app rather than letting the widget start it directly, so the
+// launch can turn off the window's zoom-in animation (a direct start from the widget always zooms)
+class OpenAddTodoAction : ActionCallback {
+    override suspend fun onAction(
+        context: Context,
+        glanceId: GlanceId,
+        parameters: ActionParameters
+    ) {
+        val intent = Intent(context, AddTodoActivity::class.java)
+            .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, parameters[addTodoWidgetIdKey])
+            .addFlags(FLAG_ACTIVITY_NEW_TASK)
+        // No window open animation; the sheet slides up by itself
+        context.startActivity(intent, ActivityOptions.makeCustomAnimation(context, 0, 0).toBundle())
     }
 }
 

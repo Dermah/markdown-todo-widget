@@ -3,10 +3,11 @@
 
     <style name="Theme.ObsidianTodoWidget" parent="android:Theme.Material.Light.NoActionBar" />
 
-    <!-- Empty floating window hosting the add-task bottom sheet, which draws its own scrim -->
+    <!-- Empty floating window hosting the add-task bottom sheet; its system dim darkens the screen -->
     <style name="Theme.ObsidianTodoWidget.AddTodo" parent="android:Theme.Material.Dialog.NoActionBar">
         <item name="android:windowBackground">@android:color/transparent</item>
-        <item name="android:backgroundDimEnabled">false</item>
+        <item name="android:backgroundDimEnabled">true</item>
+        <item name="android:backgroundDimAmount">0.32</item>
     </style>
 
     <style name="Theme.ObsidianTodoWidget.AppWidgetContainerParent" parent="@android:style/Theme.DeviceDefault">
