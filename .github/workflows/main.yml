@@ -17,7 +17,7 @@ jobs:
       push_only: ${{ steps.resolve_tag.outputs.push_only }}
     steps:
     - name: Checkout
-      uses: actions/checkout@v3.6.0
+      uses: actions/checkout@v7
       with:
         fetch-depth: 0
     - name: Resolve release tag
@@ -51,16 +51,16 @@ jobs:
     runs-on: ubuntu-latest
     steps:
     - name: Checkout
-      uses: actions/checkout@v3.6.0
+      uses: actions/checkout@v7
     - name: Cache Gradle build cache
-      uses: actions/cache@v3
+      uses: actions/cache@v6
       with:
         path: ~/.gradle/build-cache
         key: gradle-build-cache-${{ hashFiles('**/*.gradle.kts', '**/gradle-wrapper.properties') }}
         restore-keys: |
           gradle-build-cache-
     - name: set up JDK 17
-      uses: actions/setup-java@v3
+      uses: actions/setup-java@v6
       with:
         java-version: '17'
         distribution: 'temurin'
@@ -69,39 +69,33 @@ jobs:
       run: chmod +x gradlew
     - name: Bundle 'release' with Gradle
       run: ./gradlew build
-    - name: Cache Android build-tools
-      id: cache_build_tools
-      uses: actions/cache@v3
-      with:
-        path: ${{ env.ANDROID_HOME }}/build-tools/29.0.3
-        key: android-build-tools-29.0.3
-    - name: Install build tools
-      if: steps.cache_build_tools.outputs.cache-hit != 'true'
-      run: echo "y" | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "build-tools;29.0.3"
+    # Signs with the SDK's own zipalign and apksigner instead of third-party actions
     - name: Sign APK
       id: sign_apk
-      uses: r0adkll/sign-android-release@v1
-      with:
-        releaseDirectory: app/build/outputs/apk/release
-        signingKeyBase64: ${{ secrets.SIGNING_KEYSTORE }}
-        alias: ${{ secrets.SIGNING_ALIAS }}
-        keyStorePassword: ${{ secrets.SIGNING_KEYSTORE_PASSWORD }}
-        keyPassword: ${{ secrets.SIGNING_ALIAS_PASSWORD }}
-    - name: Create Release
-      id: create_release
-      uses: actions/create-release@v1
       env:
-        GITHUB_TOKEN: ${{ secrets.PAT }}
-      with:
-        tag_name: ${{ needs.resolve-tag.outputs.tag }}
-        release_name: ${{ needs.resolve-tag.outputs.tag }} release
-        prerelease: ${{ contains(needs.resolve-tag.outputs.tag, '+') }}
-    - name: Upload Release APK
-      uses: actions/upload-release-asset@v1.0.1
+        SIGNING_KEYSTORE: ${{ secrets.SIGNING_KEYSTORE }}
+        SIGNING_ALIAS: ${{ secrets.SIGNING_ALIAS }}
+        SIGNING_KEYSTORE_PASSWORD: ${{ secrets.SIGNING_KEYSTORE_PASSWORD }}
+        SIGNING_ALIAS_PASSWORD: ${{ secrets.SIGNING_ALIAS_PASSWORD }}
+      run: |
+        BUILD_TOOLS=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+        echo "$SIGNING_KEYSTORE" | base64 -d > "$RUNNER_TEMP/release.keystore"
+        OUT=app/build/outputs/apk/release
+        "$BUILD_TOOLS/zipalign" -p -f 4 "$OUT/app-release-unsigned.apk" "$OUT/app-release-aligned.apk"
+        "$BUILD_TOOLS/apksigner" sign \
+          --ks "$RUNNER_TEMP/release.keystore" --ks-key-alias "$SIGNING_ALIAS" \
+          --ks-pass env:SIGNING_KEYSTORE_PASSWORD --key-pass env:SIGNING_ALIAS_PASSWORD \
+          --out "$OUT/app-release-signed.apk" "$OUT/app-release-aligned.apk"
+        "$BUILD_TOOLS/apksigner" verify "$OUT/app-release-signed.apk"
+        rm "$RUNNER_TEMP/release.keystore"
+        echo "signedReleaseFile=$OUT/app-release-signed.apk" >> $GITHUB_OUTPUT
+    - name: Create release and upload APK
       env:
-        GITHUB_TOKEN: ${{ secrets.PAT }}
-      with:
-        upload_url: ${{ steps.create_release.outputs.upload_url }}
-        asset_path: ${{ steps.sign_apk.outputs.signedReleaseFile }}
-        asset_name: ${{ github.event.repository.name }}.apk
-        asset_content_type: application/zip
+        GH_TOKEN: ${{ secrets.PAT }}
+        TAG: ${{ needs.resolve-tag.outputs.tag }}
+      run: |
+        cp "${{ steps.sign_apk.outputs.signedReleaseFile }}" "$RUNNER_TEMP/${{ github.event.repository.name }}.apk"
+        PRERELEASE=""
+        if [[ "$TAG" == *+* ]]; then PRERELEASE="--prerelease"; fi
+        gh release create "$TAG" "$RUNNER_TEMP/${{ github.event.repository.name }}.apk" \
+          --repo "${{ github.repository }}" --title "$TAG release" --notes "" $PRERELEASE
