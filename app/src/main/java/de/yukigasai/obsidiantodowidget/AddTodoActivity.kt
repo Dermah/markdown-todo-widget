@@ -129,6 +129,7 @@ private fun AddTodoPanel(onDismiss: () -> Unit, onAdd: (String) -> String?) {
     // Bumped after each add; each value gets its own text field in AnimatedContent
     var entry by remember { mutableIntStateOf(0) }
     var lastAdded by remember { mutableStateOf("") }
+    var lastReminder by remember { mutableStateOf<LocalDateTime?>(null) }
     val focusRequester = remember { FocusRequester() }
     // Optional reminder for the next task, picked with the clock button
     var reminder by remember { mutableStateOf<LocalDateTime?>(null) }
@@ -141,6 +142,7 @@ private fun AddTodoPanel(onDismiss: () -> Unit, onAdd: (String) -> String?) {
             error = onAdd(text.trim() + reminderText)
             if (error == null) {
                 lastAdded = text
+                lastReminder = reminder
                 text = ""
                 reminder = null
                 entry++
@@ -178,26 +180,44 @@ private fun AddTodoPanel(onDismiss: () -> Unit, onAdd: (String) -> String?) {
                 label = "task field"
             ) { key ->
                 val current = key == entry
-                // Material 3 Expressive's rounded, tonally filled text field
-                TextField(
-                    value = if (current) text else lastAdded,
-                    onValueChange = { if (current) { text = it; error = null } },
-                    placeholder = { Text("New task") },
-                    singleLine = true,
-                    isError = current && error != null,
-                    supportingText = error?.takeIf { current }?.let { { Text(it) } },
-                    keyboardOptions = KeyboardOptions(
-                        capitalization = KeyboardCapitalization.Sentences,
-                        imeAction = ImeAction.Done
-                    ),
-                    // Handling Done keeps the keyboard open for the next task
-                    keyboardActions = KeyboardActions(onDone = { submit() }),
-                    shape = TextFieldDefaults.roundedShape,
-                    colors = TextFieldDefaults.tonalColors(),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .then(if (current) Modifier.focusRequester(focusRequester) else Modifier)
-                )
+                // The reminder chip is part of the sliding entry, so it leaves with its task
+                Column {
+                    // Material 3 Expressive's rounded, tonally filled text field
+                    TextField(
+                        value = if (current) text else lastAdded,
+                        onValueChange = { if (current) { text = it; error = null } },
+                        placeholder = { Text("New task") },
+                        singleLine = true,
+                        isError = current && error != null,
+                        supportingText = error?.takeIf { current }?.let { { Text(it) } },
+                        keyboardOptions = KeyboardOptions(
+                            capitalization = KeyboardCapitalization.Sentences,
+                            imeAction = ImeAction.Done
+                        ),
+                        // Handling Done keeps the keyboard open for the next task
+                        keyboardActions = KeyboardActions(onDone = { submit() }),
+                        shape = TextFieldDefaults.roundedShape,
+                        colors = TextFieldDefaults.tonalColors(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .then(if (current) Modifier.focusRequester(focusRequester) else Modifier)
+                    )
+                    (if (current) reminder else lastReminder)?.let { picked ->
+                        InputChip(
+                            selected = true,
+                            onClick = { if (current) pickingReminder = true },
+                            label = { Text(ReminderTime("", picked, hasTime = true).friendly()) },
+                            leadingIcon = { Icon(painterResource(R.drawable.schedule), null, Modifier.size(18.dp)) },
+                            trailingIcon = {
+                                Icon(
+                                    painterResource(R.drawable.close), contentDescription = "Remove reminder",
+                                    modifier = Modifier.size(18.dp).clickable { if (current) reminder = null }
+                                )
+                            },
+                            modifier = Modifier.padding(top = 8.dp)
+                        )
+                    }
+                }
                 if (current) LaunchedEffect(key) { focusRequester.requestFocus() }
             }
             IconButton(
@@ -213,21 +233,6 @@ private fun AddTodoPanel(onDismiss: () -> Unit, onAdd: (String) -> String?) {
                 enabled = text.isNotBlank(),
                 modifier = Modifier.padding(top = 4.dp)
             ) { Text("Add") }
-        }
-        reminder?.let { picked ->
-            InputChip(
-                selected = true,
-                onClick = { pickingReminder = true },
-                label = { Text(ReminderTime("", picked, hasTime = true).friendly()) },
-                leadingIcon = { Icon(painterResource(R.drawable.schedule), null, Modifier.size(18.dp)) },
-                trailingIcon = {
-                    Icon(
-                        painterResource(R.drawable.close), contentDescription = "Remove reminder",
-                        modifier = Modifier.size(18.dp).clickable { reminder = null }
-                    )
-                },
-                modifier = Modifier.padding(start = 24.dp, bottom = 16.dp)
-            )
         }
     } }
 }
