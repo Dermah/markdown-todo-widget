@@ -2,7 +2,8 @@ package de.yukigasai.obsidiantodowidget.ui.theme
 
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
@@ -32,6 +33,8 @@ private val LightColorScheme = lightColorScheme(
     */
 )
 
+// Material 3 Expressive: expressive motion and component styles on top of the dynamic colours
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ObsidianTodoWidgetTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
@@ -48,7 +51,7 @@ fun ObsidianTodoWidgetTheme(
         darkTheme -> DarkColorScheme
         else -> LightColorScheme
     }
-    MaterialTheme(
+    MaterialExpressiveTheme(
         colorScheme = colorScheme,
         typography = Typography,
         content = content

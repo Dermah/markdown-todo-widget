@@ -31,6 +31,7 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -265,6 +266,7 @@ private fun ConfigScreen(config: WidgetConfig, onSave: (WidgetConfig) -> Unit) {
                 config.taskLimit = taskLimit.toIntOrNull() ?: 0
                 onSave(config)
             },
+            shapes = ButtonDefaults.shapes(),
             modifier = Modifier.fillMaxWidth()
         ) { Text(stringResource(R.string.config_create_button)) }
     }
@@ -287,7 +289,11 @@ private fun FieldWithButton(
             modifier = Modifier.weight(1f)
         )
         // Same width for both buttons so the fields beside them line up
-        OutlinedButton(onClick = onClick, modifier = Modifier.padding(start = 12.dp, top = 8.dp).width(104.dp)) {
+        OutlinedButton(
+            onClick = onClick,
+            shapes = ButtonDefaults.shapes(),
+            modifier = Modifier.padding(start = 12.dp, top = 8.dp).width(104.dp)
+        ) {
             Text(buttonText)
         }
     }

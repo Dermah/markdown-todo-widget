@@ -19,8 +19,10 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -50,6 +52,7 @@ import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.InputChip
 import androidx.compose.material3.TimePicker
 import androidx.compose.material3.TimePickerDialog
@@ -168,7 +171,8 @@ private fun AddTodoSheet(onDismiss: () -> Unit, onAdd: (String) -> String?) {
                 label = "task field"
             ) { key ->
                 val current = key == entry
-                OutlinedTextField(
+                // Material 3 Expressive's rounded, tonally filled text field
+                TextField(
                     value = if (current) text else lastAdded,
                     onValueChange = { if (current) { text = it; error = null } },
                     placeholder = { Text("New task") },
@@ -181,17 +185,24 @@ private fun AddTodoSheet(onDismiss: () -> Unit, onAdd: (String) -> String?) {
                     ),
                     // Handling Done keeps the keyboard open for the next task
                     keyboardActions = KeyboardActions(onDone = { submit() }),
+                    shape = TextFieldDefaults.roundedShape,
+                    colors = TextFieldDefaults.tonalColors(),
                     modifier = Modifier
                         .fillMaxWidth()
                         .then(if (current) Modifier.focusRequester(focusRequester) else Modifier)
                 )
                 if (current) LaunchedEffect(key) { focusRequester.requestFocus() }
             }
-            IconButton(onClick = { pickingReminder = true }, modifier = Modifier.padding(top = 4.dp)) {
+            IconButton(
+                onClick = { pickingReminder = true },
+                shapes = IconButtonDefaults.shapes(),
+                modifier = Modifier.padding(top = 4.dp)
+            ) {
                 Icon(painterResource(R.drawable.schedule), contentDescription = "Set reminder")
             }
             Button(
                 onClick = submit,
+                shapes = ButtonDefaults.shapes(),
                 enabled = text.isNotBlank(),
                 modifier = Modifier.padding(top = 4.dp)
             ) { Text("Add") }
