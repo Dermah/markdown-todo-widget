@@ -15,7 +15,9 @@ data class WidgetConfig(
     var hideDoneTasks: Boolean = false,
     var header: String = "",
     var includeSubHeader: Boolean = false,
-    var addCompletionDate: Boolean = false
+    var addCompletionDate: Boolean = false,
+    // Most tasks shown before the "See more" footer; 0 shows them all
+    var taskLimit: Int = 10
 ) {
 
     companion object {
