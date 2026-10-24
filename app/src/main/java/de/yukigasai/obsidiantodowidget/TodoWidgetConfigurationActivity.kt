@@ -32,6 +32,12 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenu
+import androidx.compose.material3.ExposedDropdownMenuAnchorType
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -133,7 +139,8 @@ private fun Context.storagePath(uri: Uri, isFolder: Boolean): String? {
 
 // The vault is the nearest folder at or above the picked one that contains Obsidian's .obsidian folder
 private fun findVaultName(folder: String): String? = findVaultName(folder) { path ->
-    File("${Environment.getExternalStorageDirectory().absolutePath}$path").exists()
+    // File(parent, child) copes with folder paths saved with or without a leading slash
+    File(Environment.getExternalStorageDirectory(), path).exists()
 }
 
 internal fun findVaultName(folder: String, exists: (String) -> Boolean): String? {
@@ -155,6 +162,7 @@ private fun ConfigScreen(config: WidgetConfig, onSave: (WidgetConfig) -> Unit) {
     var hideDoneTasks by remember { mutableStateOf(config.hideDoneTasks) }
     var addCompletionDate by remember { mutableStateOf(config.addCompletionDate) }
     var taskLimit by remember { mutableStateOf(config.taskLimit.toString()) }
+    val detectedVault = remember(folder) { findVaultName(folder) }
 
     // Folder picker — sets folder path field
     val context = LocalContext.current
@@ -162,7 +170,6 @@ private fun ConfigScreen(config: WidgetConfig, onSave: (WidgetConfig) -> Unit) {
         val path = result.data?.data?.let { context.storagePath(it, isFolder = true) }
         if (result.resultCode == Activity.RESULT_OK && path != null) {
             folder = "/$path/"
-            findVaultName(folder)?.let { vaultName = it }
         } else {
             WidgetLogger.warn("Select Folder Intent resulted in ${result.resultCode}")
         }
@@ -174,7 +181,6 @@ private fun ConfigScreen(config: WidgetConfig, onSave: (WidgetConfig) -> Unit) {
         if (result.resultCode == Activity.RESULT_OK && path != null) {
             folder = "/${path.substringBeforeLast("/")}/"
             fileName = path.substringAfterLast("/").removeSuffix(".md")
-            findVaultName(folder)?.let { vaultName = it }
         } else {
             WidgetLogger.warn("Select File Intent resulted in ${result.resultCode}")
         }
@@ -191,13 +197,6 @@ private fun ConfigScreen(config: WidgetConfig, onSave: (WidgetConfig) -> Unit) {
         Text(stringResource(R.string.config_header), style = MaterialTheme.typography.headlineSmall)
         Spacer(Modifier.height(4.dp))
 
-        OutlinedTextField(
-            value = vaultName,
-            onValueChange = { vaultName = it },
-            label = { Text(stringResource(R.string.config_vault_name_hint)) },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth()
-        )
         FieldWithButton(
             value = folder,
             onValueChange = { folder = it },
@@ -206,6 +205,19 @@ private fun ConfigScreen(config: WidgetConfig, onSave: (WidgetConfig) -> Unit) {
             onClick = {
                 folderLauncher.launch(Intent.createChooser(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), "Choose folder"))
             }
+        )
+        // The vault is the folder holding .obsidian at or above the note's folder. It's only editable
+        // when that can't be found, e.g. when .obsidian isn't synced to the phone
+        OutlinedTextField(
+            value = detectedVault ?: vaultName,
+            onValueChange = { vaultName = it },
+            readOnly = detectedVault != null,
+            label = { Text(stringResource(R.string.config_vault_name_hint)) },
+            supportingText = {
+                Text(stringResource(if (detectedVault != null) R.string.config_vault_detected else R.string.config_vault_not_found))
+            },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth()
         )
         FieldWithButton(
             value = fileName,
@@ -220,12 +232,10 @@ private fun ConfigScreen(config: WidgetConfig, onSave: (WidgetConfig) -> Unit) {
                 fileLauncher.launch(Intent.createChooser(i, "Choose markdown file"))
             }
         )
-        OutlinedTextField(
+        HeadingField(
             value = header,
             onValueChange = { header = it },
-            label = { Text(stringResource(R.string.config_header_hint)) },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth()
+            headings = remember(folder, fileName) { readHeadings(folder, fileName) }
         )
         SwitchRow(
             text = stringResource(R.string.config_sub_header_text),
@@ -256,7 +266,7 @@ private fun ConfigScreen(config: WidgetConfig, onSave: (WidgetConfig) -> Unit) {
         Spacer(Modifier.height(4.dp))
         Button(
             onClick = {
-                config.vaultName = vaultName
+                config.vaultName = detectedVault ?: vaultName
                 config.folder = folder
                 config.fileName = fileName
                 config.header = header
@@ -269,6 +279,41 @@ private fun ConfigScreen(config: WidgetConfig, onSave: (WidgetConfig) -> Unit) {
             shapes = ButtonDefaults.shapes(),
             modifier = Modifier.fillMaxWidth()
         ) { Text(stringResource(R.string.config_create_button)) }
+    }
+}
+
+// Headings in the chosen note, for the heading field's suggestions
+private fun readHeadings(folder: String, fileName: String): List<String> {
+    val path = WidgetConfig(folder = folder, fileName = fileName).getFullPath()
+    val file = File("${Environment.getExternalStorageDirectory().absolutePath}$path")
+    if (!file.isFile) return emptyList()
+    return Regex("^#{1,6}\\s+(.+?)\\s*$", RegexOption.MULTILINE)
+        .findAll(file.readText()).map { it.groupValues[1] }.distinct().toList()
+}
+
+// Text field that suggests the note's headings, narrowing them down as you type
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun HeadingField(value: String, onValueChange: (String) -> Unit, headings: List<String>) {
+    var expanded by remember { mutableStateOf(false) }
+    val suggestions = headings.filter { it.contains(value, ignoreCase = true) && it != value }
+    ExposedDropdownMenuBox(expanded = expanded && suggestions.isNotEmpty(), onExpandedChange = { expanded = it }) {
+        OutlinedTextField(
+            value = value,
+            onValueChange = { onValueChange(it); expanded = true },
+            label = { Text(stringResource(R.string.config_header_hint)) },
+            trailingIcon = { if (headings.isNotEmpty()) ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth().menuAnchor(ExposedDropdownMenuAnchorType.PrimaryEditable)
+        )
+        ExposedDropdownMenu(expanded = expanded && suggestions.isNotEmpty(), onDismissRequest = { expanded = false }) {
+            suggestions.forEach { heading ->
+                DropdownMenuItem(
+                    text = { Text(heading) },
+                    onClick = { onValueChange(heading); expanded = false }
+                )
+            }
+        }
     }
 }
 
