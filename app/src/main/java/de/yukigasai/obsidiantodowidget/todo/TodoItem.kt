@@ -1,6 +1,7 @@
 package de.yukigasai.obsidiantodowidget.todo
 
 import de.yukigasai.obsidiantodowidget.WidgetConfig
+import de.yukigasai.obsidiantodowidget.reminder.ReminderTime
 import java.net.URLEncoder
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -125,7 +126,10 @@ data class TodoItem(val id: Int, val name:String, val state:String, var isChecke
         // [[Note]], [[Note#Heading]] and [[Note|Alias]] show the alias, else the note name
         val replaceWikiLink = Regex("\\[\\[([^\\]|#]*)[^\\]|]*(?:\\|([^\\]]*))?]]")
 
-        return name
+        // The reminder date is shown on its own line under the task
+        val withoutReminder = ReminderTime.parse(name)?.let { name.replace(it.text, "").trim() } ?: name
+
+        return withoutReminder
             .replace(replaceWikiLink) { it.groupValues[2].ifEmpty { it.groupValues[1] } }
             .replace(replaceLink, "$1")
 
