@@ -5,6 +5,12 @@ import android.os.Bundle
 import android.os.Environment
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -12,8 +18,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.rememberModalBottomSheetState
-import androidx.compose.runtime.rememberCoroutineScope
-import kotlinx.coroutines.launch
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
@@ -23,6 +27,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -81,20 +86,28 @@ class AddTodoActivity : ComponentActivity() {
 }
 
 // A Material 3 modal bottom sheet in its own window; the activity's own window stays empty,
-// so the launcher's open animation has nothing to show but the sheet sliding up
+// so the launcher's open animation has nothing to show but the sheet sliding up.
+// Adding keeps the sheet open: the filled field slides up and away and a fresh one slides in,
+// so several tasks can be added in a row. Tapping outside, back or dragging down closes it.
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun AddTodoSheet(onDismiss: () -> Unit, onAdd: (String) -> String?) {
     var text by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
+    // Bumped after each add; each value gets its own text field in AnimatedContent
+    var entry by remember { mutableIntStateOf(0) }
+    var lastAdded by remember { mutableStateOf("") }
     val focusRequester = remember { FocusRequester() }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val scope = rememberCoroutineScope()
 
     val submit = {
         if (text.isNotBlank()) {
             error = onAdd(text.trim())
-            if (error == null) scope.launch { sheetState.hide() }.invokeOnCompletion { onDismiss() }
+            if (error == null) {
+                lastAdded = text
+                text = ""
+                entry++
+            }
         }
     }
 
@@ -103,20 +116,35 @@ private fun AddTodoSheet(onDismiss: () -> Unit, onAdd: (String) -> String?) {
             modifier = Modifier.fillMaxWidth().padding(start = 24.dp, end = 16.dp, bottom = 24.dp),
             verticalAlignment = Alignment.Top
         ) {
-            OutlinedTextField(
-                value = text,
-                onValueChange = { text = it; error = null },
-                placeholder = { Text("New task") },
-                singleLine = true,
-                isError = error != null,
-                supportingText = error?.let { { Text(it) } },
-                keyboardOptions = KeyboardOptions(
-                    capitalization = KeyboardCapitalization.Sentences,
-                    imeAction = ImeAction.Done
-                ),
-                keyboardActions = KeyboardActions(onDone = { submit() }),
-                modifier = Modifier.weight(1f).focusRequester(focusRequester)
-            )
+            AnimatedContent(
+                targetState = entry,
+                transitionSpec = {
+                    (slideInVertically { height -> height } + fadeIn()) togetherWith
+                        (slideOutVertically { height -> -height } + fadeOut())
+                },
+                modifier = Modifier.weight(1f),
+                label = "task field"
+            ) { key ->
+                val current = key == entry
+                OutlinedTextField(
+                    value = if (current) text else lastAdded,
+                    onValueChange = { if (current) { text = it; error = null } },
+                    placeholder = { Text("New task") },
+                    singleLine = true,
+                    isError = current && error != null,
+                    supportingText = error?.takeIf { current }?.let { { Text(it) } },
+                    keyboardOptions = KeyboardOptions(
+                        capitalization = KeyboardCapitalization.Sentences,
+                        imeAction = ImeAction.Done
+                    ),
+                    // Handling Done keeps the keyboard open for the next task
+                    keyboardActions = KeyboardActions(onDone = { submit() }),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .then(if (current) Modifier.focusRequester(focusRequester) else Modifier)
+                )
+                if (current) LaunchedEffect(key) { focusRequester.requestFocus() }
+            }
             Spacer(Modifier.width(8.dp))
             Button(
                 onClick = submit,
@@ -124,7 +152,5 @@ private fun AddTodoSheet(onDismiss: () -> Unit, onAdd: (String) -> String?) {
                 modifier = Modifier.padding(top = 4.dp)
             ) { Text("Add") }
         }
-        // Inside the sheet's content, so it runs once the text field is attached to the sheet's window
-        LaunchedEffect(Unit) { focusRequester.requestFocus() }
     }
 }
