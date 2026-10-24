@@ -7,6 +7,7 @@ import android.os.Bundle
 import android.text.Editable
 import android.text.TextWatcher
 import androidx.activity.ComponentActivity
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import de.yukigasai.obsidiantodowidget.databinding.ActivityWidgetConfigureBinding
 import de.yukigasai.obsidiantodowidget.util.ActionsConstants
@@ -36,6 +37,8 @@ class TodoWidgetConfigurationActivity : ComponentActivity() {
         val resultData = Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
         setResult(RESULT_CANCELED, resultData)
 
+        // Drawn edge to edge (enforced from targetSdk 35); the layout's fitsSystemWindows keeps it clear of the bars
+        enableEdgeToEdge()
         val binding = ActivityWidgetConfigureBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
