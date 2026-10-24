@@ -2,6 +2,7 @@ package de.yukigasai.obsidiantodowidget.todo
 
 import de.yukigasai.obsidiantodowidget.WidgetConfig
 import de.yukigasai.obsidiantodowidget.util.FsHelper
+import java.net.URLEncoder
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import kotlin.text.Regex.Companion.escape
@@ -144,8 +145,31 @@ data class TodoItem(val id: Int, val name:String, val state:String, var isChecke
     fun getTodoText(): String {
 
         val replaceLink = Regex("\\[([^]]+)]\\([^)]*\\)")
+        // [[Note]], [[Note#Heading]] and [[Note|Alias]] show the alias, else the note name
+        val replaceWikiLink = Regex("\\[\\[([^\\]|#]*)[^\\]|]*(?:\\|([^\\]]*))?]]")
 
-        return name.replace(replaceLink, "$1")
+        return name
+            .replace(replaceWikiLink) { it.groupValues[2].ifEmpty { it.groupValues[1] } }
+            .replace(replaceLink, "$1")
 
+    }
+
+    // Uri for the first link in the task: web links open in the browser, vault links in Obsidian
+    // ponytail: only the first link is tappable, add per-link chips if multi-link tasks are common
+    fun getLinkUri(vaultName: String): String? {
+        val findLink = Regex("\\[\\[([^\\]|#]+)[^\\]]*]]|\\[[^\\]]*]\\(([^)]+)\\)|https?://[^\\s)]+")
+        val match = findLink.find(name) ?: return null
+        val target = match.groupValues[1].ifEmpty { match.groupValues[2] }.ifEmpty { match.value }
+
+        if (Regex("^[a-zA-Z][a-zA-Z0-9+.-]*:").containsMatchIn(target)) {
+            return target.trimEnd('.', ',')
+        }
+
+        val file = target.substringBefore("#").replace("%20", " ")
+        return "obsidian://open?vault=${encodeUriPart(vaultName)}&file=${encodeUriPart(file)}"
+    }
+
+    private fun encodeUriPart(text: String): String {
+        return URLEncoder.encode(text, "UTF-8").replace("+", "%20")
     }
 }

@@ -25,6 +25,7 @@ import androidx.glance.GlanceTheme
 import androidx.glance.Image
 import androidx.glance.ImageProvider
 import androidx.glance.LocalContext
+import androidx.glance.action.Action
 import androidx.glance.action.ActionParameters
 import androidx.glance.action.actionParametersOf
 import androidx.glance.action.clickable
@@ -35,6 +36,7 @@ import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import androidx.glance.appwidget.action.ActionCallback
 import androidx.glance.appwidget.action.ToggleableStateKey
+import androidx.glance.appwidget.action.actionStartActivity
 import androidx.glance.appwidget.action.actionRunCallback
 import androidx.glance.appwidget.appWidgetBackground
 import androidx.glance.appwidget.cornerRadius
@@ -215,25 +217,43 @@ private fun CheckBoxItem(item: TodoItem, config: WidgetConfig) {
         return this.then(GlanceModifier.padding(4.dp))
     }
 
+    // Tapping the text of a task with a link opens the link, otherwise it toggles the task
+    val linkUri = item.getLinkUri(config.vaultName)
+    val linkStyle = TextStyle(
+        color = GlanceTheme.colors.primary,
+        textDecoration = TextDecoration.Underline,
+    )
+    val toggleAction = actionRunCallback<CheckboxClickAction>(
+        actionParametersOf(
+            toggledItemKey to item.id.toString()
+        ),
+    )
+
     if(item.getStateEmoji() == "") {
 
         val prefs = currentState<Preferences>()
         val checked = prefs[booleanPreferencesKey(item.id.toString())] ?: item.isChecked
-        CheckBox(
-            text = item.getTodoText(),
-            style = TextStyle(GlanceTheme.colors.onBackground),
-            checked = checked,
-            colors = CheckboxDefaults.colors(),
-            onCheckedChange = actionRunCallback<CheckboxClickAction>(
-                actionParametersOf(
-                    toggledItemKey to item.id.toString()
-                ),
-            ),
+        // Text sits beside the checkbox instead of inside it, so wrapped text keeps the box at the top
+        Row(
+            verticalAlignment = Alignment.Vertical.Top,
             modifier = GlanceModifier.leftPad(config, item)
-        )
+        ) {
+            CheckBox(
+                checked = checked,
+                colors = CheckboxDefaults.colors(),
+                onCheckedChange = toggleAction,
+            )
+            Text(
+                text = item.getTodoText(),
+                style = linkUri?.let { linkStyle } ?: TextStyle(GlanceTheme.colors.onBackground),
+                modifier = GlanceModifier
+                    .padding(top = checkboxTextTopPadding)
+                    .clickable(linkUri?.let { openLinkAction(it) } ?: toggleAction)
+            )
+        }
     } else {
         Row (
-            verticalAlignment = Alignment.Vertical.CenterVertically,
+            verticalAlignment = Alignment.Vertical.Top,
         ){
             Text(
                 text = item.getStateEmoji(),
@@ -251,19 +271,25 @@ private fun CheckBoxItem(item: TodoItem, config: WidgetConfig) {
                 ))).then(GlanceModifier.width(30.dp))
             )
             Text(
-                text = item.name,
-                style = TextStyle(
+                text = item.getTodoText(),
+                style = linkUri?.let { linkStyle.copy(fontSize = 15.sp) } ?: TextStyle(
                     fontSize = 15.sp,
                     color = GlanceTheme.colors.onSurface,
                 ),
-                modifier = GlanceModifier.clickable(actionRunCallback<CheckboxClickAction>(
-                    actionParametersOf(
-                        toggledItemKey to item.id.toString()
-                    ),
-                ))
+                // Matches the top padding of the emoji so both start on the same line
+                modifier = GlanceModifier
+                    .padding(top = 4.dp)
+                    .clickable(linkUri?.let { openLinkAction(it) } ?: toggleAction)
             )
         }
     }
+}
+
+// Nudges the first line of text down to line up with the checkbox box; tune on a device if it looks off
+private val checkboxTextTopPadding = 6.dp
+
+private fun openLinkAction(uri: String): Action {
+    return actionStartActivity(Intent(Intent.ACTION_VIEW, Uri.parse(uri)))
 }
 
 private val toggledItemKey = ActionParameters.Key<String>(KeysConstants.TOGGLE_ITEM_KEY)
