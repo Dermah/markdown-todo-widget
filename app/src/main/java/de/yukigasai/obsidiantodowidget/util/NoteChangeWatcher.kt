@@ -50,10 +50,17 @@ class NoteChangeJobService : JobService() {
     override fun onStopJob(params: JobParameters): Boolean = false
 
     // Ignore photos, downloads and the widget's own log files
+    // A change can also be reported for a whole collection (e.g. content://media/external), which
+    // can't be queried and threw, crashing the app; refresh then, as any file may have changed
     private fun isNote(uri: Uri): Boolean {
         val columns = arrayOf(MediaStore.Files.FileColumns.DATA)
-        return contentResolver.query(uri, columns, null, null, null)?.use {
-            it.moveToFirst() && it.getString(0)?.endsWith(".md") == true
-        } ?: false
+        return try {
+            contentResolver.query(uri, columns, null, null, null)?.use {
+                it.moveToFirst() && it.getString(0)?.endsWith(".md") == true
+            } ?: false
+        } catch (e: Exception) {
+            Log.i(NoteChangeWatcher.TAG, "Can't look up $uri (${e.message}), refreshing anyway")
+            true
+        }
     }
 }
