@@ -2,7 +2,6 @@ package de.yukigasai.obsidiantodowidget
 
 import android.appwidget.AppWidgetManager
 import android.os.Bundle
-import android.view.Gravity
 import android.view.WindowManager
 import android.os.Environment
 import androidx.activity.ComponentActivity
@@ -14,6 +13,16 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Row
+import androidx.core.view.WindowCompat
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -54,11 +63,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.Icon
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.InputChip
 import androidx.compose.material3.TimePicker
-import androidx.compose.material3.TimePickerDialog
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.ui.platform.LocalContext
@@ -86,17 +95,26 @@ class AddTodoActivity : ComponentActivity() {
         }
         val config = WidgetConfig.loadFromPrefs(this, appWidgetId)
 
-        // A full-width panel along the bottom; adjustResize (manifest) keeps it on top of the keyboard,
-        // so it rises together with the keyboard instead of sliding in on its own first
+        // The window covers the screen and draws edge to edge, so the panel can follow the keyboard's
+        // animation frame by frame with imePadding; moving a bottom-sized window instead lagged behind
+        // the keyboard and left a gap while it rose
+        WindowCompat.setDecorFitsSystemWindows(window, false)
 
         setContent {
             ObsidianTodoWidgetTheme {
-                AddTodoPanel(onDismiss = ::finish, onAdd = { addTodo(config, it) })
+                // Taps above the panel close it, like tapping outside a dialog
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .pointerInput(Unit) { detectTapGestures { finish() } },
+                    contentAlignment = Alignment.BottomCenter
+                ) {
+                    AddTodoPanel(onDismiss = ::finish, onAdd = { addTodo(config, it) })
+                }
             }
         }
         // Set after setContent, which would otherwise reapply the dialog theme's size and margins
-        window.setGravity(Gravity.BOTTOM)
-        window.setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.WRAP_CONTENT)
+        window.setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT)
         window.decorView.setPadding(0, 0, 0, 0)
     }
 
@@ -129,6 +147,7 @@ private fun AddTodoPanel(onDismiss: () -> Unit, onAdd: (String) -> String?) {
     // Bumped after each add; each value gets its own text field in AnimatedContent
     var entry by remember { mutableIntStateOf(0) }
     var lastAdded by remember { mutableStateOf("") }
+    var lastReminder by remember { mutableStateOf<LocalDateTime?>(null) }
     val focusRequester = remember { FocusRequester() }
     // Optional reminder for the next task, picked with the clock button
     var reminder by remember { mutableStateOf<LocalDateTime?>(null) }
@@ -141,6 +160,7 @@ private fun AddTodoPanel(onDismiss: () -> Unit, onAdd: (String) -> String?) {
             error = onAdd(text.trim() + reminderText)
             if (error == null) {
                 lastAdded = text
+                lastReminder = reminder
                 text = ""
                 reminder = null
                 entry++
@@ -156,13 +176,17 @@ private fun AddTodoPanel(onDismiss: () -> Unit, onAdd: (String) -> String?) {
         )
     }
 
-    // The panel is the activity's own window; the theme dims the screen behind it, and tapping
-    // outside or back closes it
+    // The theme dims the screen behind the panel. The panel swallows taps so only taps above it
+    // close it, and it sits on the keyboard (or the navigation bar while the keyboard is hidden)
     Surface(
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
-        modifier = Modifier.fillMaxWidth()
-    ) { Column(modifier = Modifier.padding(top = 24.dp)) {
+        modifier = Modifier.fillMaxWidth().pointerInput(Unit) { detectTapGestures { } }
+    ) { Column(
+        modifier = Modifier
+            .windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars))
+            .padding(top = 24.dp)
+    ) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(start = 24.dp, end = 16.dp, bottom = 24.dp),
             verticalAlignment = Alignment.Top
@@ -178,26 +202,44 @@ private fun AddTodoPanel(onDismiss: () -> Unit, onAdd: (String) -> String?) {
                 label = "task field"
             ) { key ->
                 val current = key == entry
-                // Material 3 Expressive's rounded, tonally filled text field
-                TextField(
-                    value = if (current) text else lastAdded,
-                    onValueChange = { if (current) { text = it; error = null } },
-                    placeholder = { Text("New task") },
-                    singleLine = true,
-                    isError = current && error != null,
-                    supportingText = error?.takeIf { current }?.let { { Text(it) } },
-                    keyboardOptions = KeyboardOptions(
-                        capitalization = KeyboardCapitalization.Sentences,
-                        imeAction = ImeAction.Done
-                    ),
-                    // Handling Done keeps the keyboard open for the next task
-                    keyboardActions = KeyboardActions(onDone = { submit() }),
-                    shape = TextFieldDefaults.roundedShape,
-                    colors = TextFieldDefaults.tonalColors(),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .then(if (current) Modifier.focusRequester(focusRequester) else Modifier)
-                )
+                // The reminder chip is part of the sliding entry, so it leaves with its task
+                Column {
+                    // Material 3 Expressive's rounded, tonally filled text field
+                    TextField(
+                        value = if (current) text else lastAdded,
+                        onValueChange = { if (current) { text = it; error = null } },
+                        placeholder = { Text("New task") },
+                        singleLine = true,
+                        isError = current && error != null,
+                        supportingText = error?.takeIf { current }?.let { { Text(it) } },
+                        keyboardOptions = KeyboardOptions(
+                            capitalization = KeyboardCapitalization.Sentences,
+                            imeAction = ImeAction.Done
+                        ),
+                        // Handling Done keeps the keyboard open for the next task
+                        keyboardActions = KeyboardActions(onDone = { submit() }),
+                        shape = TextFieldDefaults.roundedShape,
+                        colors = TextFieldDefaults.tonalColors(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .then(if (current) Modifier.focusRequester(focusRequester) else Modifier)
+                    )
+                    (if (current) reminder else lastReminder)?.let { picked ->
+                        InputChip(
+                            selected = true,
+                            onClick = { if (current) pickingReminder = true },
+                            label = { Text(ReminderTime("", picked, hasTime = true).friendly()) },
+                            leadingIcon = { Icon(painterResource(R.drawable.schedule), null, Modifier.size(18.dp)) },
+                            trailingIcon = {
+                                Icon(
+                                    painterResource(R.drawable.close), contentDescription = "Remove reminder",
+                                    modifier = Modifier.size(18.dp).clickable { if (current) reminder = null }
+                                )
+                            },
+                            modifier = Modifier.padding(top = 8.dp)
+                        )
+                    }
+                }
                 if (current) LaunchedEffect(key) { focusRequester.requestFocus() }
             }
             IconButton(
@@ -214,30 +256,16 @@ private fun AddTodoPanel(onDismiss: () -> Unit, onAdd: (String) -> String?) {
                 modifier = Modifier.padding(top = 4.dp)
             ) { Text("Add") }
         }
-        reminder?.let { picked ->
-            InputChip(
-                selected = true,
-                onClick = { pickingReminder = true },
-                label = { Text(ReminderTime("", picked, hasTime = true).friendly()) },
-                leadingIcon = { Icon(painterResource(R.drawable.schedule), null, Modifier.size(18.dp)) },
-                trailingIcon = {
-                    Icon(
-                        painterResource(R.drawable.close), contentDescription = "Remove reminder",
-                        modifier = Modifier.size(18.dp).clickable { reminder = null }
-                    )
-                },
-                modifier = Modifier.padding(start = 24.dp, bottom = 16.dp)
-            )
-        }
     } }
 }
 
-// Date picker, then time picker; reports the chosen local date and time
+// One dialog with two steps, the date and then the time, so both share the same size and buttons.
+// Reports the chosen local date and time.
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ReminderPicker(initial: LocalDateTime?, onPicked: (LocalDateTime) -> Unit, onDismiss: () -> Unit) {
-    val start = initial ?: LocalDateTime.now().plusHours(1).withMinute(0)
-    var date by remember { mutableStateOf<LocalDate?>(null) }
+    val start = initial ?: defaultReminderTime(LocalDateTime.now())
+    var pickedDate by remember { mutableStateOf<LocalDate?>(null) }
     // The date picker works in UTC midnight millis
     val dateState = rememberDatePickerState(
         initialSelectedDateMillis = start.toLocalDate().atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
@@ -247,30 +275,60 @@ private fun ReminderPicker(initial: LocalDateTime?, onPicked: (LocalDateTime) ->
         initialMinute = start.minute,
         is24Hour = DateFormat.is24HourFormat(LocalContext.current)
     )
+    val stepTitle: @Composable (String) -> Unit = { title ->
+        Text(title, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(start = 24.dp, end = 12.dp, top = 16.dp))
+    }
 
-    val pickedDate = date
-    if (pickedDate == null) {
-        DatePickerDialog(
-            onDismissRequest = onDismiss,
-            confirmButton = {
-                TextButton(onClick = {
-                    dateState.selectedDateMillis?.let {
-                        date = Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate()
-                    }
-                }) { Text("Next") }
-            },
-            dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
-        ) { DatePicker(state = dateState) }
-    } else {
-        TimePickerDialog(
-            onDismissRequest = onDismiss,
-            title = { Text("Reminder time") },
-            confirmButton = {
-                TextButton(onClick = { onPicked(LocalDateTime.of(pickedDate, LocalTime.of(timeState.hour, timeState.minute))) }) {
+    val date = pickedDate
+    DatePickerDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = {
+            if (date == null) {
+                TextButton(
+                    onClick = {
+                        dateState.selectedDateMillis?.let {
+                            pickedDate = Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate()
+                        }
+                    },
+                    enabled = dateState.selectedDateMillis != null
+                ) { Text("Next") }
+            } else {
+                TextButton(onClick = { onPicked(LocalDateTime.of(date, LocalTime.of(timeState.hour, timeState.minute))) }) {
                     Text("Set")
                 }
-            },
-            dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
-        ) { TimePicker(state = timeState) }
+            }
+        },
+        dismissButton = {
+            if (date == null) TextButton(onClick = onDismiss) { Text("Cancel") }
+            else TextButton(onClick = { pickedDate = null }) { Text("Back") }
+        }
+    ) {
+        if (date == null) {
+            DatePicker(state = dateState, title = { stepTitle("Reminder date") })
+        } else {
+            // Laid out like the date step: small title, the chosen day as the headline, then the clock
+            Column(modifier = Modifier.fillMaxWidth()) {
+                stepTitle("Reminder time")
+                Text(
+                    ReminderTime("", date.atStartOfDay(), hasTime = false).friendly(),
+                    style = MaterialTheme.typography.headlineLarge,
+                    modifier = Modifier.padding(start = 24.dp, end = 12.dp, top = 36.dp, bottom = 12.dp)
+                )
+                HorizontalDivider()
+                TimePicker(
+                    state = timeState,
+                    modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 16.dp)
+                )
+            }
+        }
     }
+}
+
+// The next whole hour, or 09:00 the next morning when that would be late at night
+private fun defaultReminderTime(now: LocalDateTime): LocalDateTime {
+    val nextHour = now.plusHours(1).withMinute(0).withSecond(0).withNano(0)
+    return if (nextHour.hour >= 22 || nextHour.hour < 7) {
+        val day = if (now.hour >= 7) now.toLocalDate().plusDays(1) else now.toLocalDate()
+        day.atTime(9, 0)
+    } else nextHour
 }
