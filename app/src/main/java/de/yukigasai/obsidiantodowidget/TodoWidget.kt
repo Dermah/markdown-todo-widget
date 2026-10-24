@@ -67,6 +67,7 @@ import de.yukigasai.obsidiantodowidget.todo.TodoRepo
 import de.yukigasai.obsidiantodowidget.util.ActionsConstants
 import de.yukigasai.obsidiantodowidget.util.Counter
 import de.yukigasai.obsidiantodowidget.util.KeysConstants
+import de.yukigasai.obsidiantodowidget.util.NoteChangeWatcher
 import de.yukigasai.obsidiantodowidget.util.OnScreenReceiver
 import kotlinx.coroutines.runBlocking
 
@@ -113,6 +114,7 @@ class TodoWidget : GlanceAppWidget() {
             prefs[isRefreshingKey] = false
         }
         refreshTodos(context, id)
+        NoteChangeWatcher.scheduleJob(context)
         provideContent { Content() }
     }
 
