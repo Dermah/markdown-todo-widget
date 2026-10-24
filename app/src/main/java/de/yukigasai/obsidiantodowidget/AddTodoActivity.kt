@@ -2,7 +2,6 @@ package de.yukigasai.obsidiantodowidget
 
 import android.appwidget.AppWidgetManager
 import android.os.Bundle
-import android.view.Gravity
 import android.view.WindowManager
 import android.os.Environment
 import androidx.activity.ComponentActivity
@@ -14,6 +13,16 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Row
+import androidx.core.view.WindowCompat
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -86,17 +95,26 @@ class AddTodoActivity : ComponentActivity() {
         }
         val config = WidgetConfig.loadFromPrefs(this, appWidgetId)
 
-        // A full-width panel along the bottom; adjustResize (manifest) keeps it on top of the keyboard,
-        // so it rises together with the keyboard instead of sliding in on its own first
+        // The window covers the screen and draws edge to edge, so the panel can follow the keyboard's
+        // animation frame by frame with imePadding; moving a bottom-sized window instead lagged behind
+        // the keyboard and left a gap while it rose
+        WindowCompat.setDecorFitsSystemWindows(window, false)
 
         setContent {
             ObsidianTodoWidgetTheme {
-                AddTodoPanel(onDismiss = ::finish, onAdd = { addTodo(config, it) })
+                // Taps above the panel close it, like tapping outside a dialog
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .pointerInput(Unit) { detectTapGestures { finish() } },
+                    contentAlignment = Alignment.BottomCenter
+                ) {
+                    AddTodoPanel(onDismiss = ::finish, onAdd = { addTodo(config, it) })
+                }
             }
         }
         // Set after setContent, which would otherwise reapply the dialog theme's size and margins
-        window.setGravity(Gravity.BOTTOM)
-        window.setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.WRAP_CONTENT)
+        window.setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT)
         window.decorView.setPadding(0, 0, 0, 0)
     }
 
@@ -158,13 +176,17 @@ private fun AddTodoPanel(onDismiss: () -> Unit, onAdd: (String) -> String?) {
         )
     }
 
-    // The panel is the activity's own window; the theme dims the screen behind it, and tapping
-    // outside or back closes it
+    // The theme dims the screen behind the panel. The panel swallows taps so only taps above it
+    // close it, and it sits on the keyboard (or the navigation bar while the keyboard is hidden)
     Surface(
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
-        modifier = Modifier.fillMaxWidth()
-    ) { Column(modifier = Modifier.padding(top = 24.dp)) {
+        modifier = Modifier.fillMaxWidth().pointerInput(Unit) { detectTapGestures { } }
+    ) { Column(
+        modifier = Modifier
+            .windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars))
+            .padding(top = 24.dp)
+    ) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(start = 24.dp, end = 16.dp, bottom = 24.dp),
             verticalAlignment = Alignment.Top
