@@ -8,6 +8,7 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.LocalTime
 import java.time.ZoneId
 
 class ReminderFactoryTest {
@@ -32,8 +33,10 @@ class ReminderFactoryTest {
     }
 
     @Test
-    fun dateOnly_defaultsToNoon() {
-        assertEquals(millis("2099-03-04T12:00"), reminder("Bins 📅 2099-03-04")!!.date)
+    fun dateOnly_usesTheDefaultTime() {
+        assertEquals(millis("2099-03-04T09:00"), reminder("Bins 📅 2099-03-04")!!.date)
+        val r = ReminderFactory(LocalTime.of(7, 30)).createFromTodo(TodoItem(0, "Bins 📅 2099-03-04", " ", false, "", 0, null), 1)!!
+        assertEquals(millis("2099-03-04T07:30"), r.date)
     }
 
     @Test
