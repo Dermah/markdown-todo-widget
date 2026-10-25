@@ -30,13 +30,18 @@ data class ReminderTime(val text: String, val dateTime: LocalDateTime, val hasTi
             Regex("(?:@|📅)\\s?\\{?((\\d{4}-\\d{2}-\\d{2})?(\\s?\\d{2}:\\d{2})?)\\}?")
 
         // Needs a date or a time, so an "@" in an email address isn't a reminder.
-        // A date without a time means noon; a time without a date means today.
-        fun parse(name: String, today: LocalDate = LocalDate.now()): ReminderTime? {
+        // A date without a time uses defaultTime (set on the app's main screen); a time without a
+        // date means today.
+        fun parse(
+            name: String,
+            today: LocalDate = LocalDate.now(),
+            defaultTime: LocalTime = LocalTime.of(9, 0)
+        ): ReminderTime? {
             val match = dateRegex.findAll(name).firstOrNull { it.groups[2] != null || it.groups[3] != null }
                 ?: return null
             return try {
                 val date = match.groups[2]?.let { LocalDate.parse(it.value) } ?: today
-                val time = match.groups[3]?.let { LocalTime.parse(it.value.trim()) } ?: LocalTime.NOON
+                val time = match.groups[3]?.let { LocalTime.parse(it.value.trim()) } ?: defaultTime
                 ReminderTime(match.value.trim(), LocalDateTime.of(date, time), match.groups[3] != null)
             } catch (error: DateTimeParseException) {
                 null
@@ -45,10 +50,10 @@ data class ReminderTime(val text: String, val dateTime: LocalDateTime, val hasTi
     }
 }
 
-class ReminderFactory () {
+class ReminderFactory(private val defaultTime: LocalTime = LocalTime.of(9, 0)) {
     fun createFromTodo(todo: TodoItem, appWidgetId: Int): Reminder? {
         if (todo.isChecked) return null
-        val reminderTime = ReminderTime.parse(todo.name) ?: return null
+        val reminderTime = ReminderTime.parse(todo.name, defaultTime = defaultTime) ?: return null
 
         // Convert in the device's time zone, so a daylight saving change before the reminder
         // doesn't shift it by an hour

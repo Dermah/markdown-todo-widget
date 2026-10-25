@@ -4,6 +4,7 @@ import android.app.AlarmManager
 import android.content.Context
 import androidx.core.content.edit
 import de.yukigasai.obsidiantodowidget.todo.TodoItem
+import de.yukigasai.obsidiantodowidget.util.AppSettings
 
 // Schedules a notification for each task with a reminder date, separately for each widget.
 // The request codes of scheduled alarms are stored in SharedPreferences, so they can be cancelled
@@ -24,7 +25,7 @@ object ReminderRepo {
             }
         }
 
-        val reminderFactory = ReminderFactory()
+        val reminderFactory = ReminderFactory(AppSettings.defaultReminderTime(context))
         val codes = todoItems.mapNotNull { reminderFactory.createFromTodo(it, appWidgetId)?.register(context) }
         prefs.edit { putStringSet(key, codes.map { it.toString() }.toSet()) }
     }

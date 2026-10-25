@@ -14,6 +14,7 @@
     <string name="config_select_button">Select</string>
     <string name="config_browse_button">Browse</string>
     <string name="config_create_button">Done</string>
+    <string name="config_vaults_tip">Tip: add your vaults on the app\'s main screen to pick them here.</string>
     <string name="config_vault_detected">Found from the vault\'s .obsidian folder</string>
     <string name="config_vault_not_found">No .obsidian folder found above this folder, so enter the vault name</string>
     <string name="config_task_limit_hint">Tasks shown before \"See more\"</string>

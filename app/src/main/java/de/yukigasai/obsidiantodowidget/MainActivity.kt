@@ -21,15 +21,26 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
+import de.yukigasai.obsidiantodowidget.ui.AppSettingsScreen
 import de.yukigasai.obsidiantodowidget.ui.theme.ObsidianTodoWidgetTheme
 
 
 class MainActivity : ComponentActivity() {
+    // Re-checked on resume, as access is granted in system settings outside the app
+    private var hasFileAccess by mutableStateOf(false)
+
+    override fun onResume() {
+        super.onResume()
+        hasFileAccess = checkStoragePermissions()
+    }
 
     private val STORAGE_PERMISSION_CODE = 23
 
@@ -94,25 +105,13 @@ class MainActivity : ComponentActivity() {
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
                 ) {
-                    Box(Modifier.safeDrawingPadding()) { Greeting() }
-//                    ColorBox()
+                    AppSettingsScreen(hasFileAccess, onGrantFileAccess = ::requestForStoragePermissions)
                 }
             }
         }
     }
 }
 
-@Composable
-fun Greeting() {
-    Text(
-        modifier = Modifier.padding(8.dp),
-        text = "",
-    )
-    Text(
-        modifier = Modifier.padding(8.dp),
-        text = "This is a widget app. This application only exists to allow the widget the Write External Storage Permission. Please grant the permission for the widget to work.",
-    )
-}
 @Composable
 fun ColorBox() {
     Column(Modifier.fillMaxSize()) {

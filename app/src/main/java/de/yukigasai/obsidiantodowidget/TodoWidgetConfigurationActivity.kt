@@ -2,14 +2,10 @@ package de.yukigasai.obsidiantodowidget
 
 import android.app.Activity
 import android.appwidget.AppWidgetManager
-import android.content.ContentUris
-import android.content.Context
 import android.content.Intent
-import android.net.Uri
 import android.os.Bundle
 import android.os.Environment
 import android.provider.DocumentsContract
-import android.provider.MediaStore
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -58,6 +54,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import de.yukigasai.obsidiantodowidget.ui.theme.ObsidianTodoWidgetTheme
 import de.yukigasai.obsidiantodowidget.util.ActionsConstants
+import de.yukigasai.obsidiantodowidget.util.AppSettings
 import de.yukigasai.obsidiantodowidget.util.WidgetLogger
 import java.io.File
 
@@ -113,45 +110,6 @@ class TodoWidgetConfigurationActivity : ComponentActivity() {
     }
 }
 
-// Path of a picked document or folder relative to shared storage, e.g. "Documents/Vault/Note.md".
-// The pickers return different kinds of document IDs: "primary:<path>" when browsing storage,
-// "raw:<absolute path>" from Downloads, and "<type>:<MediaStore id>" from Recent.
-private fun Context.storagePath(uri: Uri, isFolder: Boolean): String? {
-    val docId = try {
-        if (isFolder) DocumentsContract.getTreeDocumentId(uri) else DocumentsContract.getDocumentId(uri)
-    } catch (e: IllegalArgumentException) {
-        WidgetLogger.warn("Not a document URI: $uri")
-        return null
-    }
-    val root = "${Environment.getExternalStorageDirectory().absolutePath}/"
-    return when {
-        docId.startsWith("raw:") -> docId.removePrefix("raw:").removePrefix(root)
-        uri.authority == "com.android.providers.media.documents" -> {
-            val id = docId.substringAfter(':').toLongOrNull() ?: return null
-            val fileUri = ContentUris.withAppendedId(MediaStore.Files.getContentUri("external"), id)
-            contentResolver.query(fileUri, arrayOf(MediaStore.Files.FileColumns.DATA), null, null, null)?.use {
-                if (it.moveToFirst()) it.getString(0)?.removePrefix(root) else null
-            }
-        }
-        else -> docId.substringAfter(':')
-    }
-}
-
-// The vault is the nearest folder at or above the picked one that contains Obsidian's .obsidian folder
-private fun findVaultName(folder: String): String? = findVaultName(folder) { path ->
-    // File(parent, child) copes with folder paths saved with or without a leading slash
-    File(Environment.getExternalStorageDirectory(), path).exists()
-}
-
-internal fun findVaultName(folder: String, exists: (String) -> Boolean): String? {
-    var dir = folder.trimEnd('/')
-    while (dir.isNotEmpty()) {
-        if (exists("$dir/.obsidian")) return dir.substringAfterLast('/')
-        dir = dir.substringBeforeLast('/', missingDelimiterValue = "")
-    }
-    return null
-}
-
 @Composable
 private fun ConfigScreen(config: WidgetConfig, onSave: (WidgetConfig) -> Unit) {
     var vaultName by remember { mutableStateOf(config.vaultName) }
@@ -166,6 +124,8 @@ private fun ConfigScreen(config: WidgetConfig, onSave: (WidgetConfig) -> Unit) {
 
     // Folder picker — sets folder path field
     val context = LocalContext.current
+    // Vault folders added on the app's main screen
+    val savedVaults = remember { AppSettings.vaults(context) }
     val folderLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val path = result.data?.data?.let { context.storagePath(it, isFolder = true) }
         if (result.resultCode == Activity.RESULT_OK && path != null) {
@@ -197,6 +157,16 @@ private fun ConfigScreen(config: WidgetConfig, onSave: (WidgetConfig) -> Unit) {
         Text(stringResource(R.string.config_header), style = MaterialTheme.typography.headlineSmall)
         Spacer(Modifier.height(4.dp))
 
+        // With vaults saved on the main screen, the vault is picked first and fills in the folder
+        if (savedVaults.isNotEmpty()) {
+            VaultPicker(value = detectedVault ?: vaultName, vaults = savedVaults, onPick = { folder = it })
+        } else {
+            Text(
+                stringResource(R.string.config_vaults_tip),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
         FieldWithButton(
             value = folder,
             onValueChange = { folder = it },
@@ -208,7 +178,7 @@ private fun ConfigScreen(config: WidgetConfig, onSave: (WidgetConfig) -> Unit) {
         )
         // The vault is the folder holding .obsidian at or above the note's folder. It's only editable
         // when that can't be found, e.g. when .obsidian isn't synced to the phone
-        OutlinedTextField(
+        if (savedVaults.isEmpty()) OutlinedTextField(
             value = detectedVault ?: vaultName,
             onValueChange = { vaultName = it },
             readOnly = detectedVault != null,
@@ -228,6 +198,8 @@ private fun ConfigScreen(config: WidgetConfig, onSave: (WidgetConfig) -> Unit) {
                 val i = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
                     addCategory(Intent.CATEGORY_OPENABLE)
                     type = "*/*"
+                    // Start browsing in the chosen folder, e.g. the vault
+                    if (folder.isNotBlank()) putExtra(DocumentsContract.EXTRA_INITIAL_URI, storageDocumentUri(folder))
                 }
                 fileLauncher.launch(Intent.createChooser(i, "Choose markdown file"))
             }
@@ -279,6 +251,37 @@ private fun ConfigScreen(config: WidgetConfig, onSave: (WidgetConfig) -> Unit) {
             shapes = ButtonDefaults.shapes(),
             modifier = Modifier.fillMaxWidth()
         ) { Text(stringResource(R.string.config_create_button)) }
+    }
+}
+
+// Dropdown of the vaults saved on the main screen; picking one sets the folder to the vault's folder
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun VaultPicker(value: String, vaults: List<String>, onPick: (String) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = it }) {
+        OutlinedTextField(
+            value = value,
+            onValueChange = {},
+            readOnly = true,
+            label = { Text(stringResource(R.string.config_vault_name_hint)) },
+            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth().menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
+        )
+        ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            vaults.forEach { vaultFolder ->
+                DropdownMenuItem(
+                    text = {
+                        Column {
+                            Text(vaultFolder.trimEnd('/').substringAfterLast('/'))
+                            Text(vaultFolder, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    },
+                    onClick = { onPick(vaultFolder); expanded = false }
+                )
+            }
+        }
     }
 }
 
