@@ -53,12 +53,12 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import de.yukigasai.obsidiantodowidget.todo.TodoFactory
+import de.yukigasai.obsidiantodowidget.ui.TimeDialog
 import de.yukigasai.obsidiantodowidget.ui.theme.ObsidianTodoWidgetTheme
 import de.yukigasai.obsidiantodowidget.util.AppSettings
 import de.yukigasai.obsidiantodowidget.util.FsHelper
 import kotlinx.coroutines.runBlocking
 import java.io.File
-import android.text.format.DateFormat
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.DatePicker
@@ -68,11 +68,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.InputChip
-import androidx.compose.material3.TimeInput
-import androidx.compose.material3.TimePicker
-import androidx.compose.material3.TimePickerDialog
 import androidx.compose.material3.rememberDatePickerState
-import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import de.yukigasai.obsidiantodowidget.reminder.ReminderTime
@@ -327,38 +323,11 @@ private fun ReminderPicker(initial: ReminderTime?, onPicked: (ReminderTime) -> U
     }
 
     if (pickingTime) {
-        ReminderTimeDialog(
+        TimeDialog(
+            title = "Select time",
             initial = time ?: LocalTime.now().plusHours(1).withMinute(0),
             onPicked = { time = it; pickingTime = false },
             onDismiss = { pickingTime = false }
         )
-    }
-}
-
-// Clock with a keyboard toggle for typing the time instead
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun ReminderTimeDialog(initial: LocalTime, onPicked: (LocalTime) -> Unit, onDismiss: () -> Unit) {
-    val state = rememberTimePickerState(
-        initialHour = initial.hour,
-        initialMinute = initial.minute,
-        is24Hour = DateFormat.is24HourFormat(LocalContext.current)
-    )
-    var typing by remember { mutableStateOf(false) }
-    TimePickerDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Select time") },
-        confirmButton = { TextButton(onClick = { onPicked(LocalTime.of(state.hour, state.minute)) }) { Text("OK") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
-        modeToggleButton = {
-            IconButton(onClick = { typing = !typing }) {
-                Icon(
-                    painterResource(if (typing) R.drawable.schedule else R.drawable.keyboard),
-                    contentDescription = if (typing) "Pick on a clock" else "Type the time"
-                )
-            }
-        }
-    ) {
-        if (typing) TimeInput(state = state) else TimePicker(state = state)
     }
 }
