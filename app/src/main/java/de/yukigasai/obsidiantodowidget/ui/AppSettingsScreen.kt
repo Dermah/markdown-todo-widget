@@ -107,9 +107,9 @@ fun AppSettingsScreen(hasFileAccess: Boolean, onGrantFileAccess: () -> Unit) {
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(modifier = Modifier.weight(1f).padding(end = 16.dp)) {
-                Text("Time for reminders without a time", style = MaterialTheme.typography.bodyLarge)
+                Text("Default Reminder Time", style = MaterialTheme.typography.bodyLarge)
                 Text(
-                    "For tasks with only a date, like 📅 2026-10-30",
+                    "For task reminders with a date only",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -175,7 +175,7 @@ private fun DefaultReminderTimePicker(initial: LocalTime, onPicked: (LocalTime) 
     )
     TimePickerDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Reminders without a time") },
+        title = { Text("Default Reminder Time") },
         confirmButton = { TextButton(onClick = { onPicked(LocalTime.of(state.hour, state.minute)) }) { Text("Set") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
     ) { TimePicker(state = state) }
