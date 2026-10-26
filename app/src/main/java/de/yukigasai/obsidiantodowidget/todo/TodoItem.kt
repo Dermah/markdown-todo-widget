@@ -120,6 +120,8 @@ data class TodoItem(val id: Int, val name:String, val state:String, var isChecke
         return number.toString()
     }
 
+    // Plain text for the widget and notifications: links show their label, the reminder date is
+    // dropped (it has its own line), and inline Markdown formatting is removed
     fun getTodoText(): String {
 
         val replaceLink = Regex("\\[([^]]+)]\\([^)]*\\)")
@@ -129,9 +131,11 @@ data class TodoItem(val id: Int, val name:String, val state:String, var isChecke
         // The reminder date is shown on its own line under the task
         val withoutReminder = ReminderTime.parse(name)?.let { name.replace(it.text, "").trim() } ?: name
 
-        return withoutReminder
-            .replace(replaceWikiLink) { it.groupValues[2].ifEmpty { it.groupValues[1] } }
-            .replace(replaceLink, "$1")
+        return stripInlineMarkdown(
+            withoutReminder
+                .replace(replaceWikiLink) { it.groupValues[2].ifEmpty { it.groupValues[1] } }
+                .replace(replaceLink, "$1")
+        )
 
     }
 
@@ -154,3 +158,20 @@ data class TodoItem(val id: Int, val name:String, val state:String, var isChecke
         return URLEncoder.encode(text, "UTF-8").replace("+", "%20")
     }
 }
+
+// Inline Markdown that should show as plain text: **bold**, __bold__, *italic*, _italic_,
+// ~~strikethrough~~, ==highlight== (Obsidian) and `code`. Underscores inside words (snake_case)
+// and lone asterisks are left alone.
+private val inlineMarkdown = listOf(
+    Regex("\\*\\*(.+?)\\*\\*"),
+    Regex("(?<!\\w)__(.+?)__(?!\\w)"),
+    Regex("(?<![*\\w])\\*(?!\\s)(.+?)(?<!\\s)\\*(?![*\\w])"),
+    Regex("(?<!\\w)_(?!\\s)(.+?)(?<!\\s)_(?!\\w)"),
+    Regex("~~(.+?)~~"),
+    Regex("==(.+?)=="),
+    Regex("`([^`]+)`"),
+)
+
+internal fun stripInlineMarkdown(text: String): String =
+    inlineMarkdown.fold(text) { acc, regex -> acc.replace(regex, "$1") }
+
