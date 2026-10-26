@@ -22,6 +22,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -36,10 +37,12 @@ import de.yukigasai.obsidiantodowidget.ui.theme.ObsidianTodoWidgetTheme
 class MainActivity : ComponentActivity() {
     // Re-checked on resume, as access is granted in system settings outside the app
     private var hasFileAccess by mutableStateOf(false)
+    private var resumes by mutableIntStateOf(0)
 
     override fun onResume() {
         super.onResume()
         hasFileAccess = checkStoragePermissions()
+        resumes++
     }
 
     private val STORAGE_PERMISSION_CODE = 23
@@ -105,7 +108,7 @@ class MainActivity : ComponentActivity() {
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
                 ) {
-                    AppSettingsScreen(hasFileAccess, onGrantFileAccess = ::requestForStoragePermissions)
+                    AppSettingsScreen(hasFileAccess, refreshKey = resumes, onGrantFileAccess = ::requestForStoragePermissions)
                 }
             }
         }
