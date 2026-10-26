@@ -63,7 +63,8 @@ class ReminderFactory(private val defaultTime: LocalTime = LocalTime.of(9, 0)) {
 
         return Reminder(
             todo = todo,
-            title = todo.name.replace(reminderTime.text, "").trim(),
+            // Same plain text as the widget shows: no reminder date, links or Markdown formatting
+            title = todo.getTodoText(),
             // Epoch millis when the reminder fires
             date = reminderMillis,
             dateText = reminderTime.text,
