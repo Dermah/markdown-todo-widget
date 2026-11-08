@@ -22,14 +22,13 @@ An Android home-screen widget that shows the tasks from an Obsidian markdown not
 ## Features
 - **Tasks from any note:** a fixed file or a daily note (`{{yyyy-MM-dd}}`), optionally limited to one heading. Tick tasks off right on the home screen. Use several widgets for different notes.
 - **Quick add:** the + button adds a task to the note, with an optional reminder.
-- **Reminders:** `📅 2026-10-24 18:20`, `📅 2026-10-24`, `@2026-10-24 18:20`, `@2026-10-24` or `@18:20` (time only means today). Date-only reminders use the default time set in the app (09:00 unless changed).
+- **Reminders:** `📅 2026-10-24 18:20`, `📅 2026-10-24`, `@2026-10-24 18:20`, `@2026-10-24` or `@18:20`.
 - **The app's main screen** lists upcoming reminders and the vaults your widgets pick from.
-- **Stays in sync** with edits from Obsidian or a sync app (Android may delay this in battery saver). Follows your Material You colours and dark mode.
-- **Options per widget:** hide done tasks, add a completion date (`✅ YYYY-MM-DD`) when ticking, and limit how many tasks show before a "See more" link. The footer has "Open note" and "Refresh".
+- **Options per widget:** hide done tasks, add a completion date (`✅ YYYY-MM-DD`) when ticking, and limit how many tasks show.
 
 ## Install
 1. Download the APK from the [latest release](https://github.com/Dermah/obsidian-todo-widget/releases/latest) and install it.
-1. Open the app once. It opens Android's "All files access" settings page; turn it on for the app so it can read and update your notes. (On Android 8–10 it asks for the storage permission instead.) If you skip it, the main screen has a "Grant file access" button.
+1. Open the app once. It opens Android's "All files access" settings page; turn it on for the app so it can read and update your notes. (On Android 8–10 it asks for the storage permission instead.).
 1. Allow notifications if you want reminders.
 
 ## Setup
