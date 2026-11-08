@@ -8,63 +8,42 @@ on:
       tag_name:
         description: 'Release tag (e.g. v0.0.10), leave blank to auto-generate from latest tag + commit hash'
         required: false
+permissions:
+  contents: read
 jobs:
-  resolve-tag:
-    name: Resolve or push tag
+  build:
+    name: Generate App Bundle
     runs-on: ubuntu-latest
-    outputs:
-      tag: ${{ steps.resolve_tag.outputs.tag }}
-      push_only: ${{ steps.resolve_tag.outputs.push_only }}
+    permissions:
+      contents: write # gh release create makes the release and its tag
     steps:
     - name: Checkout
-      uses: actions/checkout@v7
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
         fetch-depth: 0
+        persist-credentials: false
     - name: Resolve release tag
       id: resolve_tag
+      env:
+        EVENT_NAME: ${{ github.event_name }}
+        REF_NAME: ${{ github.ref_name }}
+        INPUT_TAG: ${{ inputs.tag_name }}
       run: |
-        if [ "${{ github.event_name }}" = "push" ]; then
-          echo "tag=${{ github.ref_name }}" >> $GITHUB_OUTPUT
-          echo "push_only=false" >> $GITHUB_OUTPUT
-        elif [ -n "${{ github.event.inputs.tag_name }}" ]; then
-          echo "tag=${{ github.event.inputs.tag_name }}" >> $GITHUB_OUTPUT
-          echo "push_only=false" >> $GITHUB_OUTPUT
+        if [ "$EVENT_NAME" = "push" ]; then
+          echo "tag=$REF_NAME" >> "$GITHUB_OUTPUT"
+        elif [ -n "$INPUT_TAG" ]; then
+          echo "tag=$INPUT_TAG" >> "$GITHUB_OUTPUT"
         else
           LATEST_TAG=$(git tag --sort=-version:refname | head -1 | sed 's/+.*//')
           SHORT_SHA=$(git rev-parse --short HEAD)
           if [ -z "$LATEST_TAG" ]; then LATEST_TAG="v0.0.0"; fi
-          echo "tag=${LATEST_TAG}+${SHORT_SHA}" >> $GITHUB_OUTPUT
-          echo "push_only=true" >> $GITHUB_OUTPUT
+          echo "tag=${LATEST_TAG}+${SHORT_SHA}" >> "$GITHUB_OUTPUT"
         fi
-    - name: Push tag
-      if: steps.resolve_tag.outputs.push_only == 'true'
-      run: |
-        git config user.email "action@github.com"
-        git config user.name "GitHub Action"
-        git tag "${{ steps.resolve_tag.outputs.tag }}"
-        git push https://x-access-token:${{ secrets.PAT }}@github.com/${{ github.repository }}.git "${{ steps.resolve_tag.outputs.tag }}"
-
-  build:
-    name: Generate App Bundle
-    needs: resolve-tag
-    if: needs.resolve-tag.outputs.push_only != 'true'
-    runs-on: ubuntu-latest
-    steps:
-    - name: Checkout
-      uses: actions/checkout@v7
-    - name: Cache Gradle build cache
-      uses: actions/cache@v6
-      with:
-        path: ~/.gradle/build-cache
-        key: gradle-build-cache-${{ hashFiles('**/*.gradle.kts', '**/gradle-wrapper.properties') }}
-        restore-keys: |
-          gradle-build-cache-
     - name: set up JDK 17
-      uses: actions/setup-java@v6
+      uses: actions/setup-java@77dd5b2ce225ea11469928ac317850245a74ae78 # v6.2.0
       with:
         java-version: '17'
         distribution: 'temurin'
-        cache: gradle
     - name: Give permission for Gradle
       run: chmod +x gradlew
     - name: Bundle 'release' with Gradle
@@ -88,14 +67,17 @@ jobs:
           --out "$OUT/app-release-signed.apk" "$OUT/app-release-aligned.apk"
         "$BUILD_TOOLS/apksigner" verify "$OUT/app-release-signed.apk"
         rm "$RUNNER_TEMP/release.keystore"
-        echo "signedReleaseFile=$OUT/app-release-signed.apk" >> $GITHUB_OUTPUT
+        echo "signedReleaseFile=$OUT/app-release-signed.apk" >> "$GITHUB_OUTPUT"
     - name: Create release and upload APK
       env:
-        GH_TOKEN: ${{ secrets.PAT }}
-        TAG: ${{ needs.resolve-tag.outputs.tag }}
+        GH_TOKEN: ${{ github.token }}
+        TAG: ${{ steps.resolve_tag.outputs.tag }}
+        SIGNED_APK: ${{ steps.sign_apk.outputs.signedReleaseFile }}
+        REPO: ${{ github.repository }}
+        REPO_NAME: ${{ github.event.repository.name }}
       run: |
-        cp "${{ steps.sign_apk.outputs.signedReleaseFile }}" "$RUNNER_TEMP/${{ github.event.repository.name }}.apk"
+        cp "$SIGNED_APK" "$RUNNER_TEMP/$REPO_NAME.apk"
         PRERELEASE=""
         if [[ "$TAG" == *+* ]]; then PRERELEASE="--prerelease"; fi
-        gh release create "$TAG" "$RUNNER_TEMP/${{ github.event.repository.name }}.apk" \
-          --repo "${{ github.repository }}" --title "$TAG release" --notes "" $PRERELEASE
+        gh release create "$TAG" "$RUNNER_TEMP/$REPO_NAME.apk" \
+          --repo "$REPO" --target "$GITHUB_SHA" --title "$TAG release" --notes "" $PRERELEASE
