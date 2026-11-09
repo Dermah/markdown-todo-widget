@@ -4,11 +4,11 @@ plugins {
 }
 
 android {
-    namespace = "de.yukigasai.obsidiantodowidget"
+    namespace = "org.dermah.obsidiantodowidget"
     compileSdk = 37
 
     defaultConfig {
-        applicationId = "de.yukigasai.obsidiantodowidget"
+        applicationId = "org.dermah.obsidiantodowidget"
         minSdk = 26
         targetSdk = 37
         versionCode = 12

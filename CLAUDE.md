@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Android home screen widget (Kotlin, Gradle) that reads Obsidian markdown files from device storage and renders interactive todo lists via Jetpack Glance (AppWidget DSL built on Compose).
 
-- Namespace: `de.yukigasai.obsidiantodowidget`
+- Namespace: `org.dermah.obsidiantodowidget`
 - Min SDK 26, compile and target SDK 37
 - Toolchain: AGP 9.4 with built-in Kotlin (Compose compiler plugin 2.4.21), Gradle 9.6, JDK 17, Compose BOM 2026.09, Glance 1.2
 - Version: 0.0.12
