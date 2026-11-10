@@ -27,7 +27,7 @@ An Android home-screen widget that shows the tasks from a markdown note, e.g. in
 - **Options per widget:** hide done tasks, add a completion date (`✅ YYYY-MM-DD`) when ticking, and limit how many tasks show.
 
 ## Install
-1. Download the APK from the [latest release](https://github.com/Dermah/obsidian-todo-widget/releases/latest) and install it.
+1. Download the APK from the [latest release](https://github.com/Dermah/markdown-todo-widget/releases/latest) and install it.
 1. Open the app once. It opens Android's "All files access" settings page; turn it on for the app so it can read and update your notes. (On Android 8–10 it asks for the storage permission instead.).
 1. Allow notifications if you want reminders.
 
