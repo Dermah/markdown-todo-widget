@@ -13,6 +13,6 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "ObsidianTodoWidget"
+rootProject.name = "markdown-todo-widget"
 include(":app")
  

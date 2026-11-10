@@ -1,5 +1,5 @@
-# Obsidian Todo Widget
-An Android home-screen widget that shows the tasks from an Obsidian markdown note and lets you tick them off, add new ones and get reminders, all without opening Obsidian. Based on [YukiGasai/obsidian-todo-widget](https://github.com/YukiGasai/obsidian-todo-widget).
+# Markdown Todo Widget
+An Android home-screen widget that shows the tasks from a markdown note, e.g. in an Obsidian vault, and lets you tick them off, add new ones and get reminders, all without opening the note. "Open note" opens it in Obsidian. Based on [YukiGasai/obsidian-todo-widget](https://github.com/YukiGasai/obsidian-todo-widget).
 
 ## Screenshots
 <table>
