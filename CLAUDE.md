@@ -4,9 +4,9 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project
 
-Android home screen widget (Kotlin, Gradle) that reads Obsidian markdown files from device storage and renders interactive todo lists via Jetpack Glance (AppWidget DSL built on Compose).
+Markdown Todo Widget: an Android home screen widget (Kotlin, Gradle) that reads markdown notes (e.g. in an Obsidian vault) from device storage and renders interactive todo lists via Jetpack Glance (AppWidget DSL built on Compose).
 
-- Namespace: `org.dermah.obsidiantodowidget`
+- Namespace: `org.dermah.markdowntodowidget`
 - Min SDK 26, compile and target SDK 37
 - Toolchain: AGP 9.4 with built-in Kotlin (Compose compiler plugin 2.4.21), Gradle 9.6, JDK 17, Compose BOM 2026.09, Glance 1.2
 - Version: 0.0.12
@@ -23,7 +23,7 @@ Android home screen widget (Kotlin, Gradle) that reads Obsidian markdown files f
 
 CI builds and signs a release APK on tag push via `.github/workflows/main.yml`. Tags containing `+` (e.g. `v0.0.12+abc1234`) are published as pre-releases.
 
-Debug builds use the application ID suffix `.debug` and the label "ObsidianTodoWidget Debug", so they install next to the release build (which is signed with a different key).
+Debug builds use the application ID suffix `.debug` and the label "Markdown Todo Widget Debug", so they install next to the release build (which is signed with a different key).
 
 ## Architecture
 

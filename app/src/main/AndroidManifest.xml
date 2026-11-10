@@ -19,10 +19,10 @@
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
         android:requestLegacyExternalStorage="true"
-        android:theme="@style/Theme.ObsidianTodoWidget">
+        android:theme="@style/Theme.MarkdownTodoWidget">
 
         <activity
-            android:theme="@style/Theme.ObsidianTodoWidget"
+            android:theme="@style/Theme.MarkdownTodoWidget"
             android:name=".TodoWidgetConfigurationActivity"
             android:exported="false">
             <intent-filter>
@@ -36,9 +36,9 @@
             android:exported="true">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-                <action android:name="org.dermah.obsidiantodowidget.ACTION_UPDATE_CONFIG" />
-                <action android:name="org.dermah.obsidiantodowidget.ACTION_END_NOTIFICATION_CHECK" />
-                <action android:name="org.dermah.obsidiantodowidget.ACTION_START_NOTIFICATION" />
+                <action android:name="org.dermah.markdowntodowidget.ACTION_UPDATE_CONFIG" />
+                <action android:name="org.dermah.markdowntodowidget.ACTION_END_NOTIFICATION_CHECK" />
+                <action android:name="org.dermah.markdowntodowidget.ACTION_START_NOTIFICATION" />
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
             </intent-filter>
             <meta-data
@@ -54,12 +54,12 @@
             android:exported="false"
             android:excludeFromRecents="true"
             android:taskAffinity=""
-            android:theme="@style/Theme.ObsidianTodoWidget.AddTodo"
+            android:theme="@style/Theme.MarkdownTodoWidget.AddTodo"
             android:windowSoftInputMode="stateAlwaysVisible|adjustResize" />
         <activity
             android:name=".MainActivity"
             android:exported="true"
-            android:theme="@style/Theme.ObsidianTodoWidget">
+            android:theme="@style/Theme.MarkdownTodoWidget">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />

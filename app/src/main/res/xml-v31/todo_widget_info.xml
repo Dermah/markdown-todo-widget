@@ -10,5 +10,5 @@
     android:targetCellWidth="2"
     android:targetCellHeight="2"
     android:updatePeriodMillis="5000"
-    android:configure="org.dermah.obsidiantodowidget.TodoWidgetConfigurationActivity"
+    android:configure="org.dermah.markdowntodowidget.TodoWidgetConfigurationActivity"
     android:widgetCategory="home_screen" />

@@ -4,11 +4,11 @@ plugins {
 }
 
 android {
-    namespace = "org.dermah.obsidiantodowidget"
+    namespace = "org.dermah.markdowntodowidget"
     compileSdk = 37
 
     defaultConfig {
-        applicationId = "org.dermah.obsidiantodowidget"
+        applicationId = "org.dermah.markdowntodowidget"
         minSdk = 26
         targetSdk = 37
         versionCode = 12
