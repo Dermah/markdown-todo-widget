@@ -159,6 +159,8 @@ class TodoWidget : GlanceAppWidget() {
                     Header(config, appWidgetId)
                     Text(
                         text = TodoRepo.getDebugInfo(appWidgetId).ifEmpty { "No todos" },
+                        // Same start/end inset as the header text
+                        modifier = GlanceModifier.padding(start = 12.dp, top = 4.dp, end = 8.dp),
                         style = TextStyle(
                             fontSize = 12.sp,
                             color = GlanceTheme.colors.onBackground

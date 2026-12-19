@@ -194,6 +194,7 @@ private fun ConfigScreen(config: WidgetConfig, onSave: (WidgetConfig) -> Unit) {
             onValueChange = { fileName = it },
             label = stringResource(R.string.config_file_name_hint),
             buttonText = stringResource(R.string.config_browse_button),
+            supportingText = stringResource(R.string.config_file_name_help),
             onClick = {
                 val i = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
                     addCategory(Intent.CATEGORY_OPENABLE)
@@ -326,13 +327,16 @@ private fun FieldWithButton(
     onValueChange: (String) -> Unit,
     label: String,
     buttonText: String,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    supportingText: String? = null
 ) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
+    // Top-aligned so supporting text below the field doesn't push the button down
+    Row(verticalAlignment = Alignment.Top) {
         OutlinedTextField(
             value = value,
             onValueChange = onValueChange,
             label = { Text(label) },
+            supportingText = supportingText?.let { { Text(it) } },
             singleLine = true,
             modifier = Modifier.weight(1f)
         )
@@ -340,7 +344,7 @@ private fun FieldWithButton(
         OutlinedButton(
             onClick = onClick,
             shapes = ButtonDefaults.shapes(),
-            modifier = Modifier.padding(start = 12.dp, top = 8.dp).width(104.dp)
+            modifier = Modifier.padding(start = 12.dp, top = 12.dp).width(104.dp)
         ) {
             Text(buttonText)
         }

@@ -19,6 +19,7 @@
     <string name="config_vault_not_found">No .obsidian folder found above this folder, so enter the vault name</string>
     <string name="config_task_limit_hint">Tasks shown before \"See more\"</string>
     <string name="config_task_limit_help">0 shows all tasks</string>
+    <string name="config_file_name_help">Supports {{yyyy-MM-dd}} dates</string>
 
 <!--    Notification Text-->
     <string name="channel_name">Markdown Todo Widget Channel</string>
