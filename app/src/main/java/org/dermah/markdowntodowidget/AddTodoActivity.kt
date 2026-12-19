@@ -57,7 +57,9 @@ import org.dermah.markdowntodowidget.ui.TimeDialog
 import org.dermah.markdowntodowidget.ui.theme.MarkdownTodoWidgetTheme
 import org.dermah.markdowntodowidget.util.AppSettings
 import org.dermah.markdowntodowidget.util.FsHelper
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import java.io.File
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.size
@@ -127,8 +129,9 @@ class AddTodoActivity : ComponentActivity() {
                 ?: return "Heading \"${config.header}\" not found in the note"
             FsHelper.overwriteFile(config.getFullPath(), updated)
             // Refresh here rather than by broadcast: the process can be frozen as soon as this
-            // activity finishes, which delays a queued broadcast until the app wakes again
-            runBlocking { updateAllWidgets(this@AddTodoActivity) }
+            // activity finishes, which delays a queued broadcast until the app wakes again.
+            // Not on the main thread, which Glance needs to finish the update
+            CoroutineScope(Dispatchers.IO).launch { updateAllWidgets(applicationContext) }
             null
         } catch (e: Exception) {
             "Could not save the task: ${e.message}"

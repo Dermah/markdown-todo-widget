@@ -77,7 +77,9 @@ import org.dermah.markdowntodowidget.util.Counter
 import org.dermah.markdowntodowidget.util.KeysConstants
 import org.dermah.markdowntodowidget.util.NoteChangeWatcher
 import org.dermah.markdowntodowidget.util.OnScreenReceiver
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 
 private val widgetIdKey = intPreferencesKey("appWidgetId")
 // Changed on every refresh so the widget recomposes and re-reads its config,
@@ -484,15 +486,25 @@ class TodoWidgetReceiver : GlanceAppWidgetReceiver() {
             ActionsConstants.START_NOTIFICATION -> ReminderStartReceiver.onReceive(context, intent)
             ActionsConstants.END_NOTIFICATION_CHECK -> {
                 ReminderEndReceiver.onReceive(context, intent)
-                runBlocking {
-                    updateAllWidgets(context)
-                }
+                refreshAsync { updateAllWidgets(context) }
+            }
+            // The app's own update broadcasts carry no widget ids, so super doesn't route them to onUpdate
+            ActionsConstants.UPDATE_WIDGET -> if (!intent.hasExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS)) {
+                refreshAsync { updateAllWidgets(context) }
             }
             // Alarms don't survive a reboot; refreshing re-schedules the reminders
-            ActionsConstants.UPDATE_WIDGET, Intent.ACTION_BOOT_COMPLETED -> {
-                runBlocking {
-                    updateAllWidgets(context)
-                }
+            Intent.ACTION_BOOT_COMPLETED -> refreshAsync { updateAllWidgets(context) }
+        }
+    }
+
+    // Never block the main thread: Glance runs its sessions on it, so runBlocking here deadlocked
+    private fun refreshAsync(block: suspend () -> Unit) {
+        val pendingResult = goAsync()
+        CoroutineScope(Dispatchers.IO).launch {
+            try {
+                block()
+            } finally {
+                pendingResult.finish()
             }
         }
     }
@@ -503,17 +515,9 @@ class TodoWidgetReceiver : GlanceAppWidgetReceiver() {
         appWidgetManager: AppWidgetManager,
         appWidgetIds: IntArray
     ) {
-        super.onUpdate(context, appWidgetManager, appWidgetIds)
-
+        // No super: it takes goAsync() for its own redraw, and refreshTodos redraws each widget anyway
         TodoWidget().registerOnScreenReceiver(context)
-
-        val manager = GlanceAppWidgetManager(context)
-        runBlocking {
-            val glanceIds = manager.getGlanceIds(TodoWidget().javaClass)
-            glanceIds.forEach { glanceId ->
-                refreshTodos(context, glanceId)
-            }
-        }
+        refreshAsync { updateAllWidgets(context) }
     }
 
 }
