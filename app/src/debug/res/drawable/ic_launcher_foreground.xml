@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- "- [?]" in even, square-cut monospace strokes, centred in the 66dp safe zone. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:pathData="M35.3,54 H42.95 M53.15,41.25 H48.9 V66.75 H53.15 M57.3,49.6 V46.3 H64.3 V52.4 H60.8 V56.6 M60.8,60.4 V63.6 M68.45,41.25 H72.7 V66.75 H68.45"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="3.8"
+        android:strokeLineCap="butt"
+        android:strokeLineJoin="miter" />
+</vector>
