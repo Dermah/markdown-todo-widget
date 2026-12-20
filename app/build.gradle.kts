@@ -11,8 +11,8 @@ android {
         applicationId = "org.dermah.markdowntodowidget"
         minSdk = 26
         targetSdk = 37
-        versionCode = 13
-        versionName = "0.1.0"
+        versionCode = 14
+        versionName = "0.1.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
