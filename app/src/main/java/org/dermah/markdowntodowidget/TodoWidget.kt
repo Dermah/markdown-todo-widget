@@ -80,6 +80,8 @@ import org.dermah.markdowntodowidget.util.OnScreenReceiver
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 private val widgetIdKey = intPreferencesKey("appWidgetId")
 // Changed on every refresh so the widget recomposes and re-reads its config,
@@ -125,7 +127,7 @@ class TodoWidget : GlanceAppWidget() {
         updateAppWidgetState(context, id) { prefs ->
             prefs[widgetIdKey] = appWidgetId
         }
-        refreshTodos(context, id)
+        refreshLock.withLock { refreshTodos(context, id) }
         NoteChangeWatcher.scheduleJob(context)
         provideContent { Content() }
     }
@@ -404,7 +406,7 @@ class CheckboxClickAction : ActionCallback {
         if (name != null) {
             TodoFactory(config).toggleTodoInFile(name, parameters[todoOccurrenceKey] ?: 0)
         }
-        refreshTodos(context, glanceId)
+        refreshLock.withLock { refreshTodos(context, glanceId) }
     }
 }
 
@@ -430,9 +432,12 @@ class RefreshAction : ActionCallback {
         glanceId: GlanceId,
         parameters: ActionParameters
     ) {
-        refreshTodos(context, glanceId)
+        refreshLock.withLock { refreshTodos(context, glanceId) }
     }
 }
+
+// Refreshes run in the background and could overlap, interleaving reminder alarms and widget state
+private val refreshLock = Mutex()
 
 /**
  * Force update the todo info after user click
@@ -459,7 +464,7 @@ suspend fun refreshTodos(context: Context, glanceId: GlanceId) {
     TodoWidget().update(context, glanceId)
 }
 
-suspend fun updateAllWidgets(context: Context) {
+suspend fun updateAllWidgets(context: Context) = refreshLock.withLock {
     val manager = GlanceAppWidgetManager(context)
     val widget = TodoWidget()
     val glanceIds = manager.getGlanceIds(widget.javaClass)
