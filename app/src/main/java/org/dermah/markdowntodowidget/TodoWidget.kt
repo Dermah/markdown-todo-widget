@@ -77,11 +77,13 @@ import org.dermah.markdowntodowidget.util.Counter
 import org.dermah.markdowntodowidget.util.KeysConstants
 import org.dermah.markdowntodowidget.util.NoteChangeWatcher
 import org.dermah.markdowntodowidget.util.OnScreenReceiver
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import org.dermah.markdowntodowidget.util.WidgetLogger
 
 private val widgetIdKey = intPreferencesKey("appWidgetId")
 // Changed on every refresh so the widget recomposes and re-reads its config,
@@ -508,6 +510,10 @@ class TodoWidgetReceiver : GlanceAppWidgetReceiver() {
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 block()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                WidgetLogger.error("Widget refresh failed: $e")
             } finally {
                 pendingResult.finish()
             }

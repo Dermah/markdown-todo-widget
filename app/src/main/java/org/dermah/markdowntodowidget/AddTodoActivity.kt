@@ -57,10 +57,12 @@ import org.dermah.markdowntodowidget.ui.TimeDialog
 import org.dermah.markdowntodowidget.ui.theme.MarkdownTodoWidgetTheme
 import org.dermah.markdowntodowidget.util.AppSettings
 import org.dermah.markdowntodowidget.util.FsHelper
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import java.io.File
+import org.dermah.markdowntodowidget.util.WidgetLogger
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.DatePicker
@@ -131,7 +133,16 @@ class AddTodoActivity : ComponentActivity() {
             // Refresh here rather than by broadcast: the process can be frozen as soon as this
             // activity finishes, which delays a queued broadcast until the app wakes again.
             // Not on the main thread, which Glance needs to finish the update
-            CoroutineScope(Dispatchers.IO).launch { updateAllWidgets(applicationContext) }
+            CoroutineScope(Dispatchers.IO).launch {
+                try {
+                    updateAllWidgets(applicationContext)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    // The note is already saved; only the widget redraw failed
+                    WidgetLogger.error("Widget refresh after quick add failed: $e")
+                }
+            }
             null
         } catch (e: Exception) {
             "Could not save the task: ${e.message}"
