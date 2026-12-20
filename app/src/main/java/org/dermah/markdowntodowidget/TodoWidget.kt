@@ -523,12 +523,13 @@ class TodoWidgetReceiver : GlanceAppWidgetReceiver() {
     }
 
 
+    // No super: it claims the only goAsync() handle, which refreshAsync needs
+    @SuppressLint("MissingSuperCall")
     override fun onUpdate(
         context: Context,
         appWidgetManager: AppWidgetManager,
         appWidgetIds: IntArray
     ) {
-        // No super: it takes goAsync() for its own redraw, and refreshTodos redraws each widget anyway
         TodoWidget().registerOnScreenReceiver(context)
         refreshAsync { updateAllWidgets(context) }
     }
